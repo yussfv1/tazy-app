@@ -1,0 +1,27 @@
+{
+  "name": "Тазы",
+  "short_name": "Тазы",
+  "description": "Находит подозрительные переводы, показывает путь денег и объясняет, почему",
+  "lang": "ru",
+  "id": "./",
+  "start_url": "./tazy.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f4f5f7",
+  "categories": ["finance", "security", "business"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "screenshots": [
+    { "src": "docs/pictures/ustanovka-graf.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Путь денег и три ответа под ним" },
+    { "src": "docs/pictures/ustanovka-pes.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Пёс на дежурстве" },
+    { "src": "docs/pictures/ustanovka-telefon.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Дело на телефоне" },
+    { "src": "docs/pictures/ustanovka-chat.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Разговор с псом" }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" },
+  "file_handlers": [{ "action": "./tazy.html", "accept": { "text/csv": [".csv"] } }]
+}
