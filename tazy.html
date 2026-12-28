@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hRnwqlOMebm3R6h159oOgXYsBOLwjAFqd55uPODMpx8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6cOX7E3jB87AhQcAa55bViPCpv3Oyo+FbFTpDiWfIeU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -2631,8 +2631,8 @@ const split = value => String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g
 /** 1000 → «1000», 100166 → «100 166» */
 const number = value => (value < 10_000 ? String(Math.round(value)) : split(value));
 
-/** 5220 → «5 220 ₸» */
-const money = value => `${split(value)}${NBSP}₸`;
+/** 5220 → «5 220 ₸». Меньше тенге показываем с тиынами, иначе вышло бы «0 ₸». */
+const money = value => `${value > 0 && value < 0.995 ? value.toFixed(2).replace('.', ',') : split(value)}${NBSP}₸`;
 
 /** Слово по числу: 1 перевод, 2 перевода, 5 переводов. */
 function byCount(count, one, few, many) {
@@ -2869,6 +2869,9 @@ const NOSE = {
     // Получателю крупно платят и другие люди, а деньги у него лежат: похоже на аренду, поэтому риск только
     // средний. large: во сколько раз выше заметных сумм файла
     trusted: { payers: 3, large: 3, rest: DAY, apart: 30 * MINUTE, weight: 55 },
+    // Продавец платит поставщику из выручки: до этого ему в разные дни понемногу платили разные люди.
+    // part: каждая оплата не больше этой доли перевода
+    revenue: { payers: 8, days: 4, part: 0.35 },
     // Вслед за крупным переводом на тот же счёт ушло ещё: всё это одно дело
     beside: 2 * HOUR, tiny: 0.01,
     // Серия: за час крупно ушло и другим новым людям. part: какую часть самой крупной суммы, count: сколько таких
@@ -5178,7 +5181,7 @@ return { standard, distance };
 // src/core/signs/amount.js
 const src_core_signs_amount_js = (() => {
 // Сумма сильно выше обычной для этого счёта: одним переводом или по частям, но подряд и одному человеку.
-const { duration, money, times, transfers } = src_core_words_js;
+const { DAY, duration, money, times, transfers } = src_core_words_js;
 const { between, distinct, eachWindow, groupBy, total, usualAmount } = src_core_ledger_js;
 const { NOSE } = src_core_nose_js;
 
@@ -5214,11 +5217,9 @@ const standard = {
           text: `Похоже на покупку: получателю платят много разных людей в разные дни`,
         });
       } else if (huge) {
-        const known = report.isTaken(row), calm = !known && isLandlord(book, row);
+        const known = report.isTaken(row), calm = known ? null : excuse(book, row);
         report.note(row, 'amount', known ? inCaseWeight : calm ? trusted.weight : weight, text);
-        if (calm)
-          report.note(row, 'landlord', 0,
-            'Но этому получателю крупно платят и другие, и больше половины денег остаётся у него: похоже на аренду');
+        if (calm) report.note(row, 'excuse', 0, calm);
         else if (!known) openCase(row, book, report, alibi, text);
       } else if (usual && row.amount >= usual * someRatio && row.amount >= someMin && !toShop) {
         report.note(row, 'amount', someWeight, text);
@@ -5302,6 +5303,18 @@ function openCase(row, book, report, alibi, text) {
   for (const other of others)
     report.note(other, 'amount', weight,
       `Рядом с крупным переводом ${other.to === row.to ? 'на тот же счёт' : 'с этого же счёта'}. ${text}`);
+}
+
+/** Крупной сумме нашлось обычное объяснение. Совсем спокойной она не станет, но и тревоги не будет. */
+const excuse = (book, row) => (isLandlord(book, row)
+  ? 'Но этому получателю крупно платят и другие, и больше половины денег остаётся у него: похоже на аренду'
+  : isRevenue(book, row) ? 'Но перед этим счёту понемногу платили разные люди в разные дни: похоже на выручку продавца' : null);
+
+/** Выручка: деньги на этот перевод накопились за несколько дней из небольших оплат от разных людей. */
+function isRevenue(book, row) {
+  const { payers, days, part } = NOSE.amount.revenue, came = book.get(row.from).in.filter(({ time }) => time < row.time);
+  return distinct(came, 'from') >= payers && new Set(came.map(({ time }) => Math.floor(time / DAY))).size >= days
+    && total(came) >= row.amount && came.every(({ amount }) => amount <= row.amount * part);
 }
 
 /** Хозяин квартиры: крупно платят разные люди, и за следующие сутки больше половины этих денег остаётся у него. */
@@ -5524,7 +5537,7 @@ function moneyTracker(cases, book) {
     if (!known.has(id)) known.set(id, leftovers(book.get(id), hot));
     return known.get(id);
   };
-  return (rows, item) => moneyNow(rows, item, book, hot, restOf);
+  return (rows, item) => moneyNow(item.away ?? rows, item, book, hot, restOf); // в «Телепорте» первый платёж свой, его не ищем
 }
 
 function moneyNow(all, { hub, winners, way }, book, hot, restOf) {
@@ -6892,9 +6905,10 @@ function decodeFile(buffer) {
 
 /**
  * Разбирает текст CSV.
- * @param columns какие колонки нужны: { key, names, free }, где names это другие названия той же колонки, а free значит
- *   «можно и без неё»: тогда value(key) вернёт undefined
- * @param read превращает значения одной строки в { row } или { problem }
+ * @param columns какие колонки нужны: { key, names, free, wrong }, где names это другие названия той же колонки, а free значит
+ *   «можно и без неё»: тогда value(key) вернёт undefined. wrong(название из файла) скажет, почему такую колонку читать нельзя
+ * @param read превращает значения одной строки в { row } или { problem }. Получает value(key), номера выше, номер строки и title(key):
+ *   как эта колонка названа в файле
  * @returns {{rows: object[], problems: {line: number, text: string}[], problemCount: number, absent: string[], error: string|null}}
  * absent: каких необязательных колонок нет. error не пустой, если файл прочитать нельзя совсем.
  */
@@ -6907,7 +6921,7 @@ function readTable(text, columns, read) {
     return fail('Это не CSV. Если таблица открыта в Excel, сохраните её как «CSV (разделители — запятые)».');
   }
 
-  const lines = splitLines(clean), { top, delimiter, header } = readTop(lines);
+  const lines = splitLines(clean), { top, delimiter, header, names } = readTop(lines);
   if (top < 0) return fail('В файле нет шапки с названиями колонок.');
   const find = ({ key, names = [] }) => header.findIndex(name => name === key || names.includes(name));
   const absent = columns.filter(column => find(column) < 0), missing = absent.filter(({ free }) => !free);
@@ -6923,6 +6937,8 @@ function readTable(text, columns, read) {
   }
   const twice = Object.values(place).find(at => header.lastIndexOf(header[at]) !== at);
   if (twice !== undefined) return fail(`Колонка ${header[twice]} встречается дважды, и непонятно, какой верить.`);
+  const strange = columns.map(({ key, wrong }) => wrong?.(place[key] < 0 ? '' : names[place[key]])).find(Boolean);
+  if (strange) return fail(strange);
   const rows = [], problems = [], seen = new Set();
   let problemCount = 0;
 
@@ -6932,7 +6948,7 @@ function readTable(text, columns, read) {
     const value = key => (place[key] < 0 ? undefined : tidy(cells[place[key]]));
     const name = value(first) ? `${value(first)}: ` : '';
     const broken = open ? `${name}кавычка открыта, но не закрыта` : wrongLength(cells, header.length, name);
-    const result = broken ? { problem: broken } : read(value, seen, i + 1);
+    const result = broken ? { problem: broken } : read(value, seen, i + 1, key => names[place[key]] ?? '');
     if (result.problem) {
       problemCount++;
       if (problems.length < MAX_PROBLEMS) problems.push({ line: i + 1, text: result.problem });
@@ -6958,9 +6974,9 @@ const columnNames = text => readTop(splitLines(text.replace(/^\uFEFF/, '').slice
 
 function readTop(lines) {
   const top = lines.findIndex(line => line.trim() && !/^"?sep=/i.test(line)); // «sep=;» Excel иногда пишет над шапкой
-  if (top < 0) return { top, header: [] };
-  const delimiter = chooseDelimiter(lines[top]);
-  return { top, delimiter, header: withoutTail(splitLine(lines[top], delimiter).cells).map(normalizeName) };
+  if (top < 0) return { top, header: [], names: [] };
+  const delimiter = chooseDelimiter(lines[top]), names = withoutTail(splitLine(lines[top], delimiter).cells);
+  return { top, delimiter, names, header: names.map(normalizeName) };
 }
 
 const splitLines = text => text.split(/\r\n|\n|\r/);
@@ -7053,7 +7069,7 @@ const COLUMNS = [
   },
   {
     key: 'amount', title: 'Сумма в тенге', example: '49900',
-    names: ['сумма', 'сумма_в_тенге', 'сумма_операции', 'сумма_перевода', 'amount_kzt'],
+    names: ['сумма', 'сумма_в_тенге', 'сумма_операции', 'сумма_перевода', 'amount_kzt'], wrong: name => inForeign(name),
   },
   {
     key: 'channel', title: 'Канал: mobile, atm, card, web', example: 'mobile', free: true,
@@ -7080,14 +7096,23 @@ const MAX_AMOUNT = 1e12; // триллион тенге: таких перево
 /** Валюта, если она стоит в своей колонке. Пёс считает только в тенге: 250 000 долларов не должны стать 250 000 ₸. */
 const CURRENCY = { key: 'currency', names: ['валюта', 'валюта_операции', 'код_валюты', 'currency_code'], free: true };
 const TENGE = /^(kzt|398|₸|тг\.?|тнг\.?|тенге|tenge)$/i;
+/** column: как названа колонка с суммой. Там уже сказано «в тенге»: тогда валюта рядом это валюта покупки или монета. */
+const aboutCurrency = (currency, column) => (currency && !TENGE.test(currency) && !/kzt|тенге|₸/i.test(column)
+  ? `сумма в валюте «${currency}», а пёс считает только в тенге` : null);
+
+/** «Сумма (USD)», «Сумма, $»: валюта стоит прямо в названии колонки. */
+function inForeign(name) {
+  const [found] = /[$€₽£¥]|(?<!\p{L})(?:usdt?|eur|rub|rur|cny|gbp|kgs|uzs|btc|eth|доллар\p{L}*|евро|руб\p{L}*|юан\p{L}*|сом\p{L}*)(?!\p{L})/iu.exec(name) ?? [];
+  return found ? `В колонке «${name.trim()}» суммы в другой валюте, а пёс считает только в тенге.` : null;
+}
 
 /** Банковские переводы. absent: каких колонок в файле нет, что это значит, скажет aboutGaps(). */
 function readTransactions(text) {
   const doubtful = []; // суммы вроде «500.000»: это и пятьсот тысяч, и пятьсот с тремя знаками после точки
   let thin = false;
-  const table = readTable(text, [...COLUMNS, CLOCK, CURRENCY], (value, seen, line) => {
-    const result = readRow(value, seen, line), sum = value('amount');
-    thin ||= /^(\d{4,}|0|\d{1,3}(\s\d{3})+)[.,]\d{3}$/.test(sum);
+  const table = readTable(text, [...COLUMNS, CLOCK, CURRENCY], (value, seen, line, title) => {
+    const result = readRow(value, seen, line, title), sum = bareNumber(value('amount'));
+    thin ||= /^(\d{4,}|0)[.,]\d{3}$/.test(sum);
     if (result.row && /^\d{1,3}[.,]\d{3}$/.test(sum)) doubtful.push({ row: result.row, sum });
     return result;
   });
@@ -7096,14 +7121,13 @@ function readTransactions(text) {
   return { ...table, absent: table.absent.filter(key => key !== CLOCK.key && key !== CURRENCY.key) };
 }
 
-function readRow(value, seen, line) {
+function readRow(value, seen, line, title) {
   // своего номера нет: берём номер строки
   const own = value('transaction_id'), id = own ?? `№${line}`, name = own ? `${own}: ` : '';
   const from = value('sender_account'), to = value('receiver_account');
   const when = moment(value('timestamp'), value(CLOCK.key)), sum = value('amount');
   const time = parseTime(when), amount = parseAmount(sum);
   const channel = (value('channel') ?? '').toLowerCase();
-  const currency = value(CURRENCY.key);
   const age = value('sender_account_age_days');
 
   if (!id) return { problem: 'нет номера операции' };
@@ -7113,8 +7137,8 @@ function readRow(value, seen, line) {
   if (!from || !to) return { problem: `${name}не указан счёт отправителя или получателя` };
   if (time === null) return { problem: `${name}${aboutTime(when)}` };
   if (amount === null) return { problem: `${name}${aboutAmount(sum)}` };
-  if (currency && !TENGE.test(currency))
-    return { problem: `${name}сумма в валюте «${currency}», а пёс считает только в тенге` };
+  const strange = aboutCurrency(value(CURRENCY.key), title('amount'));
+  if (strange) return { problem: `${name}${strange}` };
 
   return {
     row: {
@@ -7229,7 +7253,7 @@ function aboutAmount(text) {
   if (/^(-.*\d.*|0+([.,]0+\d*)?)$/.test(digits)) return `сумма «${text}»: нужна сумма больше нуля`;
   return `сумма «${text}» не похожа на число`;
 }
-return { COLUMNS, readTransactions, aboutGaps, parseTime, aboutTime, parseAmount, aboutAmount };
+return { COLUMNS, CURRENCY, aboutCurrency, inForeign, readTransactions, aboutGaps, parseTime, aboutTime, parseAmount, aboutAmount };
 })();
 
 // src/core/search.js
@@ -7300,7 +7324,7 @@ return { twins, forgetTexts, search, rowParts, sameName, findAccount };
 // src/crypto/read.js
 const src_crypto_read_js = (() => {
 // Второй файл: сколько и когда пришло на крипто-кошельки. Хватает трёх колонок: кошелёк, сумма, время.
-const { aboutAmount, aboutTime, parseAmount, parseTime } = src_core_csv_js;
+const { COLUMNS, CURRENCY, aboutAmount, aboutCurrency, aboutTime, inForeign, parseAmount, parseTime } = src_core_csv_js;
 const { columnNames, readTable } = src_core_table_js;
 
 const COIN_COLUMNS = [
@@ -7312,7 +7336,7 @@ const COIN_COLUMNS = [
   },
   {
     key: 'amount', title: 'Сколько пришло, в тенге', example: '393400',
-    names: ['amount_kzt', 'сумма', 'сумма_в_тенге'],
+    names: ['amount_kzt', 'сумма', 'сумма_в_тенге'], wrong: inForeign,
   },
   {
     key: 'timestamp',
@@ -7323,16 +7347,18 @@ const COIN_COLUMNS = [
 ];
 
 function readCoins(text) {
-  const table = readTable(text, COIN_COLUMNS, readCoin);
+  const table = readTable(text, [...COIN_COLUMNS, CURRENCY], readCoin);
   return table.error && isBank(text)
     ? { ...table, error: 'Это банковские переводы, а здесь нужен файл с кошельками.' }
     : table;
 }
 
-function readCoin(value, seen, line) {
+function readCoin(value, seen, line, title) {
   const wallet = value('wallet'), when = value('timestamp'), sum = value('amount');
   const time = parseTime(when), amount = parseAmount(sum);
+  const strange = aboutCurrency(value(CURRENCY.key), title('amount'));
   if (!wallet) return { problem: 'не указан кошелёк' };
+  if (strange) return { problem: `${wallet}: ${strange}` };
   if (time === null) return { problem: `${wallet}: ${aboutTime(when)}` };
   if (amount === null) return { problem: `${wallet}: ${aboutAmount(sum)}` };
   return { row: { id: `${wallet}, строка ${line}`, wallet, time, amount } };
@@ -7344,7 +7370,14 @@ function looksLikeCoins(text) {
   return !isBank(text) && [key, ...names].some(name => here.includes(name));
 }
 
-const isBank = text => columnNames(text).includes('receiver_account');
+/** Есть и отправитель, и получатель: это переводы, даже если рядом стоит колонка с кошельком. Такую таблицу мы и сами сохраняем. */
+function isBank(text) {
+  const here = columnNames(text);
+  return ['sender_account', 'receiver_account'].every(id => {
+    const { key, names } = COLUMNS.find(column => column.key === id);
+    return [key, ...names].some(name => here.includes(name));
+  });
+}
 return { COIN_COLUMNS, readCoins, looksLikeCoins };
 })();
 
@@ -7753,8 +7786,10 @@ return { wake, bark, woof };
 // src/ui/dog-settings.js
 const src_ui_dog_settings_js = (() => {
 // Настройки пса и разрешения. В браузере лежат только они, данных там нет. Все разрешения сначала выключены.
-const STORE = 'tazy-pes', FROM = 40, TO = 95;
-// limit: с какой оценки лаять. sound: лаять ли вслух. hide: прятать ли суммы и номера. mic: можно ли слушать вопрос.
+const { SUSPICIOUS } = src_core_score_js;
+
+const STORE = 'tazy-pes', FROM = SUSPICIOUS, TO = 95;
+// limit: с какой оценки лаять, ниже опасной тревог не бывает. sound: лаять ли вслух. hide: прятать ли суммы и номера. mic: можно ли слушать вопрос.
 // micHere: разрешили слушать, когда слова распознавались прямо на компьютере.
 // speak: отвечать ли вслух. speaker: голос устройства, а пусто это голос Тазы. Раньше поле звалось voice, своего голоса у пса тогда
 // не было, и старый выбор не берём. notify: присылать ли уведомления, когда приложение свёрнуто
@@ -7873,7 +7908,7 @@ const src_crypto_words_js = (() => {
 // суммы и времени.
 const { distinct, total } = src_core_ledger_js;
 const { DAY, after, day, money, period, plural, times, transfers } = src_core_words_js;
-const { daysIn } = src_crypto_match_js;
+const { daysIn, walletsFrom } = src_crypto_match_js;
 
 const countWallets = count => plural(count, 'кошелёк', 'кошелька', 'кошельков');
 
@@ -7882,6 +7917,11 @@ function stillThere({ now }, found) {
   const sold = new Set(found.flatMap(({ links }) => links.map(({ row }) => row)));
   return Math.max(0, now.left - total([...sold]));
 }
+
+/** Дела, где деньги ещё можно остановить, сверху самые крупные. */
+const stillIn = (cases, crypto) => cases
+  .map(item => ({ item, left: stillThere(item, walletsFrom(crypto?.wallets ?? [], item.rows)) }))
+  .filter(({ left }) => left > 0).sort((a, b) => b.left - a.left);
 
 function aboutWallet({ id, links, cases, amount, tries, lucky }) {
   const [{ coin, row, delay }] = links, one = links.length === 1;
@@ -7952,7 +7992,7 @@ function whyNothing(coins, rows) {
   }
   return daysIn(rows) < 2 ? 'В банковском файле только один день, поэтому отличить след от совпадения нельзя.' : null;
 }
-return { stillThere, aboutWallet, trace, boughtBy, aboutCoins };
+return { stillThere, stillIn, aboutWallet, trace, boughtBy, aboutCoins };
 })();
 
 // src/ui/coins-box.js
@@ -8844,16 +8884,18 @@ const WORDS = [
   [/Enigma/g, 'Энигма'], [/Chrome/g, 'Хром'], [/Edge/g, 'Эдж'],
 ];
 
-const SECRET = /₸|[A-Z]{1,4}\d/;
+const SECRET = /₸|[A-Z]{1,4}\d|\d{5}/;
 
-/** Если рядом чужие, фразы с суммами и номерами вслух не говорим. */
-const withoutSecrets = text => (SECRET.test(text)
-  ? [...text.split(/(?<=[.!?])\s+/).filter(part => !SECRET.test(part)), 'Суммы и номера показал на экране.'].join(' ') : text);
+/** Если рядом чужие, фразы с суммами и номерами вслух не говорим. split: какие слова это номера счетов, в файле они бывают любыми. */
+function withoutSecrets(text, split = () => []) {
+  const isSecret = part => SECRET.test(part) || split(part).some(({ id }) => id);
+  return isSecret(text) ? [...text.split(/(?<=[.!?])\s+/).filter(part => !isSecret(part)), 'Суммы и номера показал на экране.'].join(' ') : text;
+}
 
 /** Текст с экрана → текст для голоса устройства: «ACC0162» читаем как «счёт 162», а «900 000 ₸» как «девятьсот тысяч тенге». */
-function aloud(text, { hide = false } = {}) {
+function aloud(text, { hide = false, split } = {}) {
   const plain = text.replace(/[\u00A0\u202F]/g, ' ');
-  let words = (hide ? withoutSecrets(plain) : plain).replace(/(\d) (?=\d{3}(?!\d))/g, '$1').replace(/₸/g, 'тенге').replace(/→/g, 'на')
+  let words = (hide ? withoutSecrets(plain, split) : plain).replace(/(\d) (?=\d{3}(?!\d))/g, '$1').replace(/₸/g, 'тенге').replace(/→/g, 'на')
     .replace(/(сч[её]т[а-я]*|владельц[а-я]+) [A-Z]{2,}[\dA-Z]*?0*(\d{1,4})(?![\dA-Z])/gi, '$1 $2')
     .replace(/(?<![A-Z\d])[A-Z]{2,4}[\dA-Z]*?0*(\d{1,4})(?![\dA-Z])/g, 'счёт $1').replace(/(?<![A-Z\d])T0*(\d+)/g, '$1');
   for (const [from, to] of WORDS) words = words.replace(from, to);
@@ -8870,9 +8912,9 @@ function speak(text, { name = '', hide = false, split, load, onEnd = () => {} } 
   if (hasOwn() && !voices().some(item => item.name === name)) {
     own(text, { hide, split, load, mine, done }).catch(() => {
       broken = true;
-      if (mine === turn) byDevice(aloud(text, { hide }), name, done);
+      if (mine === turn) byDevice(aloud(text, { hide, split }), name, done);
     });
-  } else byDevice(aloud(text, { hide }), name, done);
+  } else byDevice(aloud(text, { hide, split }), name, done);
 }
 
 async function own(text, { hide, split, load, mine, done }) {
@@ -8880,7 +8922,7 @@ async function own(text, { hide, split, load, mine, done }) {
   await openVoice(load);
   if (context.state !== 'running') await Promise.race([context.resume(), new Promise(resolve => { setTimeout(resolve, WAKING); })]);
   if (mine !== turn) return;
-  if (context.state === 'running') await sayAloud(hide ? withoutSecrets(text) : text, { context, split, onEnd: done });
+  if (context.state === 'running') await sayAloud(hide ? withoutSecrets(text, split) : text, { context, split, onEnd: done });
   else done();
 }
 
@@ -10968,6 +11010,7 @@ const COLUMNS = {
   'сумма': row => String(row.amount).replace('.', ','),
   'канал': row => (row.channel ? channelName(row.channel) : ''),
   'город': row => row.city ?? '',
+  'возраст счёта': row => row.age ?? '',
   'оценка': row => row.risk.score,
   'уровень': row => row.risk.level.name,
   'причины': row => row.risk.reasons.map(reason => reason.text).join('. '),
@@ -12481,7 +12524,8 @@ async function lookAtWindow(names, { onSee, onEnd, clock = window }) {
     throw new Error('Весь экран псу показывать нельзя. Выберите одно окно.');
   }
 
-  const eyes = openEyes();
+  let eyes;
+  try { eyes = openEyes(); } catch (problem) { track.stop(); throw problem; } // смотреть нечем, значит и снимать окно нельзя
   const video = Object.assign(clock.document.createElement('video'), { srcObject: stream, muted: true });
   let timer = 0, over = false, last = null;
   const stop = reason => {
@@ -12858,10 +12902,13 @@ const line = cells => cells.map(cell => (/[",\r\n]/.test(cell) ? `"${cell.replac
 const resultsCsv = rows =>
   table(['transaction_id,risk_score', ...[...rows].sort(byId).map(row => line([row.id, row.risk.score]))]);
 
+/** Доли секунды пишем, только если они есть: иначе два быстрых перевода поменяются местами. */
+const exact = time => (time % 1000 ? new Date(time).toISOString().slice(0, 23).replace('T', ' ') : stamp(time));
+
 /** Переводы в том же виде, в каком их присылает банк. */
 const transfersCsv = rows => table([
   COLUMNS.map(column => column.key).join(','),
-  ...rows.map(row => line([row.id, stamp(row.time), row.from, row.to, row.amount, row.channel, row.city, row.age])),
+  ...rows.map(row => line([row.id, exact(row.time), row.from, row.to, row.amount, row.channel, row.city, row.age])),
 ]);
 
 /** Правильные ответы для выдуманного города: номер операции и схема. Пусто, если перевод обычный. */
@@ -13430,24 +13477,26 @@ const button = (title, what, more = {}) => ({ title, what, ...more });
  * Оставляем переводы, про которые спросили: за этот день, ночью, в этом городе, с карты, от такой суммы,
  * этих счетов.
  */
-function pickRows(rows, { period, night, city, channel, min, max, accounts: ids, side }) {
+function pickRows(rows, { period, night, city, channel, min, max, over, under, accounts: ids, side }) {
   const about = ({ from, to }) => (side === 'both' ? ids.includes(from) && ids.includes(to)
     : (side !== 'to' && ids.includes(from)) || (side !== 'from' && ids.includes(to)));
   return rows.filter(
     row => (!period || (row.time >= period.from && row.time <= period.to)) && (!city || row.city === city)
     && (!night || isNight(row))
       && (!channel || row.channel === channel)
-      && row.amount >= min
-      && row.amount <= max
+      && (over ? row.amount > min : row.amount >= min)
+      && (under ? row.amount < max : row.amount <= max)
       && (!ids.length || about(row)));
 }
 
 /** Тот же отбор словами: «24 ноября, город Караганда, от 500 000 ₸». Пустая строка, если условий не было. */
-function conditions({ period, night, city, channel, min, max, accounts: ids, side }) {
+function conditions({ period, night, city, channel, min, max, over, under, accounts: ids, side }) {
   const parts = [
     period?.title, night && `ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов`, city && `город ${city}`,
     channel && channelName(channel),
-    min > 0 && `от ${money(min)}`, max < Infinity && `до ${money(max)}`,
+    min > 0 && min === max ? `ровно ${money(min)}` : [
+      min > 0 && `${over ? 'больше' : 'от'} ${money(min)}`, max < Infinity && `${under ? 'меньше' : 'до'} ${money(max)}`,
+    ].filter(Boolean).join(' '),
     side === 'both' ? `между ${ids.join(' и ')}` : `${side ? `${WAYS[side]} ` : ''}${ids.join(', ')}`,
   ];
   return parts.filter(Boolean).join(', ');
@@ -13476,16 +13525,66 @@ function chosen({ result: { rows }, asked }, chips) {
 return { HOT, cases, accounts, capital, risky, isNight, byRisk, card, cards, button, pickRows, conditions, groupBy, dayOf, chosen };
 })();
 
+// src/mind/wish.js
+const src_mind_wish_js = (() => {
+// Чего человек хочет от настройки или отметки. Пёс меняет что-то, только когда об этом прямо попросили:
+// «не отключай дежурство», «как его отключить?» и «ты отметил дело?» это не просьбы отключить и отметить.
+const START = '(?<!\\p{L})', word = pattern => new RegExp(START + pattern, 'u');
+const NOT = 'не (?:(?:надо|нужно|стоит|смей) )?(?:больше |пока )?';
+const STOP = '(?:выключ|отключ|убер|убир|убра|переста|хватит|стоп|прекра|сними|снима|законч|конч)';
+const SHOW = '(?:верн|возвращ|покаж|показыв|показать|откро|открыва|раскр)';
+const LEAVE = `(?:${STOP}|закро|закрыва|замолч|помолч|умолкн|молч|останов)`;
+const MASK = '(?:скры|маск|снег|прят|пряч|приват|цензур|звезд)';
+const HOW = /^(?:(?:а|ну|и|слушай|подскажи|скажи|расскажи|тазы)[\s,]+)*(?:как|где|почему|зачем|когда)(?!\p{L})/u;
+const plain = text => text.toLowerCase().replaceAll('ё', 'е');
+
+/** Что каждая настройка делает: «не следи» выключает дежурство, а «не своди глаз» нет. */
+const DEEDS = {
+  duty: { not: '(?:след|сторож|дежур|карауль|охран|монитор|наблюд|провер|смотр|присматр|пригляд)', off: '(?:снимаю|вольно|смена окончена|отбой)' },
+  above: { not: '(?:стой|стоять|сиди|сидеть|виси|висеть|нужен)', off: '(?:верн|слезь|слезай|уйди|уходи|иди домой)' },
+  hush: {
+    not: '(?:говор|озвуч|чита|болта|вслух|голос|разговар|отвеча|шуми|надо вслух)',
+    off: '(?:тише|тихо|цыц|тсс|тшш|шшш|заткн|заглуш|текстом|молча|вслух не|рот на|без звук|без голос|ни звук|ни слова)',
+  },
+};
+const KEEP = word(NOT + LEAVE), END = word(LEAVE);
+for (const deed of Object.values(DEEDS)) Object.assign(deed, { not: word(NOT + deed.not), off: word(deed.off) });
+
+/** Спросили, как это сделать, а не попросили сделать. */
+const asksHow = text => HOW.test(plain(text));
+
+/** Просят выключить: «перестань следить», «не говори вслух». А «не отключай» и «не молчи» значат наоборот. deed: duty, above или hush. */
+function wantsOff(text, deed) {
+  const words = plain(text).replace(/без останов\p{L}+/gu, '');
+  return !KEEP.test(words) && (END.test(words) || DEEDS[deed].not.test(words) || DEEDS[deed].off.test(words));
+}
+
+const BLIND = /не (?:был\p{L}* )?вид(?:но|ел|ны)|невидим/u, STAY = word(`${NOT}(?:${SHOW}|${STOP}\\p{L}* (?:\\p{L}+ )?${MASK})`), HUSHED = word(`${STOP}\\p{L}* ${SHOW}`);
+const BARE = [word(`${NOT}(?:${MASK}|закр|убир)`), word(`${STOP}\\p{L}* (?:\\p{L}+ )?${MASK}`), word(SHOW), word('(?:видеть|без звезд|без маск)')];
+/** Прятать ли суммы: «спрячь», «закрой», «не показывай» и «не выключай скрытие» значат да, «покажи», «не прячь» и «выключи скрытие» нет. */
+function wantsHidden(text) {
+  const words = plain(text).replace(/показыва(?:ю|ем)(?!\p{L})/gu, ''); // «я экран показываю» это про себя, а не просьба
+  return [BLIND, STAY, HUSHED].some(rule => rule.test(words)) || !BARE.some(rule => rule.test(words));
+}
+
+const ORDER = [
+  word('(?:отмет(?:ь|ьте|ить)|пометь\\p{L}*|пометить|отмечай\\p{L}*|помечай\\p{L}*|добав(?:ь|ьте|ить)|внести|включи|выдели(?:ть|те)?|запиши(?:те)?)(?!\\p{L})'),
+  word('(?:внеси|занеси|запомни|возьми|положи|сохрани|закинь|помести|отложи|закрепи|прикрепи)(?:те)?(?!\\p{L})'),
+  word('(?:постав|сдела)(?:ь|ьте|ить|й|йте|ть) (?:\\p{L}+ ){0,3}(?:отметк|пометк|галочк|флаж)'),
+];
+/** «Отметь это», но не «ты отметил?» и не «почему не отмечено?». */
+const wantsMark = text => ORDER.some(rule => rule.test(plain(text))) && !asksHow(text);
+return { asksHow, wantsOff, wantsHidden, wantsMark };
+})();
+
 // src/mind/about-app.js
 const src_mind_about_app_js = (() => {
 // Ответы про самого пса и про приложение: что умеет, где что лежит, что ему можно видеть и слышать.
 const { FINDS } = src_core_signs_index_js;
 const { plural, waits } = src_core_words_js;
+const { SUSPICIOUS } = src_core_score_js;
 const { button, cases } = src_mind_cards_js;
-
-const OFF = /(^|\s)(выключ|отключ|убери|убрать|перестан|хватит|стоп|прекрат|закро|закрой|сними|верни|законч|больше не|не надо|замолч|помолч|умолкн|молч|тише|тихо|без звук|без голос|не )/;
-/** Просят выключить, а не включить: «перестань следить», «верни цифры». */
-const wantsOff = text => OFF.test(text.toLowerCase().replaceAll('ё', 'е'));
+const { asksHow, wantsHidden, wantsOff } = src_mind_wish_js;
 
 const SCREENS = {
   cases: [/(^|\s)дел/, 'Дела', 'готовые истории: какие переводы связаны и чем они опасны'],
@@ -13555,11 +13654,13 @@ const ABOUT_APP = {
   }),
 
   duty({ watching, can, text, result }) {
-    if (wantsOff(text) && watching) return {
-      say: 'Хорошо, больше не слежу за файлом.', now: { what: 'watch', on: false }, chips: ['Как включить дежурство?'],
+    if (wantsOff(text, 'duty') && !(watching && asksHow(text))) return {
+      say: watching ? 'Хорошо, больше не слежу за файлом.' : 'За новыми строками я пока не слежу.',
+      now: watching ? { what: 'watch', on: false } : null, chips: ['Как включить дежурство?'],
     };
     if (watching) return {
       say: 'Уже сторожу. Как только в файле появится новый перевод, я сразу его проверю и залаю, если он опасный.',
+      buttons: [asksHow(text) && wantsOff(text, 'duty') && button('Закончить дежурство', 'watch', { on: false })],
       chips: ['Как поставить тебя поверх окон?', 'Ты работаешь ночью?'],
     };
     if (!can.watch) return {
@@ -13577,7 +13678,7 @@ const ABOUT_APP = {
     };
   },
   above({ above, can, text }) {
-    if (above) return wantsOff(text)
+    if (above) return wantsOff(text, 'above') && !asksHow(text)
       ? { say: 'Хорошо, возвращаюсь на страницу.', now: { what: 'stand', on: false } }
       : {
         say: 'Я уже стою поверх окон. Спрашивайте прямо там.',
@@ -13598,23 +13699,27 @@ const ABOUT_APP = {
     };
   },
   hush({ text, speaking, can }) {
-    if (wantsOff(text))
-      return {
-        say: 'Хорошо, дальше отвечаю только текстом.', now: { what: 'speak', on: false }, chips: ['Отвечай вслух'],
-      };
-    if (!can.speak) return { say: 'Этот браузер не умеет говорить вслух, поэтому отвечаю текстом.', chips: ['Что ты умеешь?'] };
-    return speaking
-      ? { say: 'Я и так отвечаю вслух.', chips: ['Замолчи'] }
-      : { say: 'Хорошо, отвечаю вслух.', now: { what: 'speak', on: true }, chips: ['Замолчи'] };
+    const off = wantsOff(text, 'hush'), chips = [off ? 'Отвечай вслух' : 'Замолчи'];
+    if (!can.speak && !off) return { say: 'Этот браузер не умеет говорить вслух, поэтому отвечаю текстом.', chips: ['Что ты умеешь?'] };
+    if (off !== speaking) return { say: off ? 'Хорошо, дальше отвечаю только текстом.' : 'Я и так отвечаю вслух.', chips };
+    return asksHow(text) || (!off && !/голос|вслух|звук|озвуч|говор|чита|слыш|слуш|скажи|произн/.test(text.toLowerCase()))
+      ? {
+        say: 'Нажмите кнопку под ответом. Голос можно выбрать в разделе «Дежурство».',
+        buttons: [button(off ? 'Отвечать только текстом' : 'Отвечать вслух', 'speak', { on: !off })],
+      }
+      : { say: off ? 'Хорошо, дальше отвечаю только текстом.' : 'Хорошо, отвечаю вслух.', now: { what: 'speak', on: !off }, chips };
   },
   hide({ text, hide }) {
-    const on = !/(верни|покажи|открой|выключ|отключ|сними|перестан)/.test(text.toLowerCase());
-    if (on && hide)
-      return { say: 'Суммы и номера уже спрятаны. Наведите на снег, и число откроется.', chips: ['Верни цифры'] };
-    return on ? {
-      say: 'Спрятал суммы и номера под снег. Вслух их тоже не скажу.', now: { what: 'hide', on },
-      chips: ['Верни цифры', 'Что ты видишь?'],
-    } : { say: 'Вернул суммы и номера.', now: { what: 'hide', on }, chips: ['Спрячь суммы'] };
+    const on = wantsHidden(text), chips = [on ? 'Верни цифры' : 'Спрячь суммы'];
+    if (on === hide) return on
+      ? { say: 'Суммы и номера уже спрятаны. Наведите на снег, и число откроется.', chips }
+      : { say: 'Суммы и номера показал на экране.', chips };
+    if (asksHow(text)) return {
+      say: 'Нажмите кнопку под ответом.', buttons: [button(on ? 'Спрятать суммы и номера' : 'Вернуть суммы и номера', 'hide', { on })],
+    };
+    return on
+      ? { say: 'Спрятал суммы и номера под снег. Вслух их тоже не скажу.', now: { what: 'hide', on }, chips: [...chips, 'Что ты видишь?'] }
+      : { say: 'Вернул суммы и номера.', now: { what: 'hide', on }, chips };
   },
   forget: () => ({
     say: 'Закрою файл, сотру отметки, настройки и наш разговор. Сам файл останется у вас. Точно забыть?',
@@ -13733,13 +13838,18 @@ const ABOUT_APP = {
   limit({ limit, text }) {
     const words = text.toLowerCase(), wanted = Number(/\d{2}/.exec(text)?.[0]);
     // «когда ты лаешь, при риске 90?» это вопрос, и менять ничего не надо
-    if (ASKS.test(words) && !BIDS.test(words)) return {
+    if (asksHow(text) || (ASKS.test(words) && !BIDS.test(words))) return {
       say: `Сейчас я лаю, если риск от ${limit}.${wanted ? ` При ${wanted} ${wanted >= limit ? 'залаю' : 'промолчу'}.` : ''}`,
       more: ['Порог, звук и громкость меняются в разделе «Дежурство».'],
       buttons: [button('Открыть «Дежурство»', 'go', { tab: 'dog' })],
       chips: ['Лай только на очень опасные', 'Погавкай'],
     };
-    if (wanted >= 40 && wanted <= 95) return {
+    if (wanted < SUSPICIOUS) return {
+      say: `Сейчас я лаю, если риск от ${limit}. С ${SUSPICIOUS} перевод опасный, ниже тревоги нет.`,
+      more: [`Меньше ${SUSPICIOUS} порог не поставить: такие переводы видны в таблице, но дела из них не складываются.`],
+      chips: ['Покажи средний риск', 'Когда ты лаешь?'],
+    };
+    if (wanted <= 95) return {
       say: `Хорошо, теперь лаю, если риск от ${wanted}.`, now: { what: 'limit', value: wanted },
       chips: ['Когда ты лаешь?'],
     };
@@ -13780,7 +13890,7 @@ const ABOUT_APP = {
     chips: ['Пусти пса по следу', 'Что такое цепочка?'],
   }),
 };
-return { wantsOff, ABOUT_APP };
+return { ABOUT_APP };
 })();
 
 // src/mind/about-bank.js
@@ -14028,8 +14138,8 @@ return { ABOUT_BANK };
 const src_mind_about_file_js = (() => {
 // Ответы про весь файл: что нового, что опасно, с чего начать. Числа берём из разбора, здесь только слова.
 const { moneyIn } = src_core_cases_js;
-const { total } = src_core_ledger_js;
 const { DAY, byCount, dayAndClock, fullPeriod, lowerFirst, money, number, people, percent, plural, transfers, waits } = src_core_words_js;
+const { stillIn } = src_crypto_words_js;
 const { HOT, accounts, button, byRisk, capital, card, cards, cases, conditions, pickRows, risky } = src_mind_cards_js;
 
 const ALL_RISKY = button('Все опасные', 'danger');
@@ -14066,9 +14176,9 @@ const ABOUT_FILE = {
     };
   },
 
-  summary({ result: { cases: found, groups, summary } }) {
+  summary({ result: { cases: found, groups, summary }, crypto }) {
     const what = `${transfers(summary.count)} за ${fullPeriod(summary.from, summary.to)}`,
-      left = total(found.map(({ now }) => ({ amount: now.left })));
+      left = stillIn(found, crypto).reduce((sum, one) => sum + one.left, 0);
     if (!found.length)
       return {
         say: `Проверил ${what}. Подозрительных схем не нашёл.`,
@@ -14104,15 +14214,13 @@ const ABOUT_FILE = {
   },
 
   /** Сначала то дело, где деньги ещё можно остановить: риск никуда не денется, а деньги уйдут. */
-  first({ result: { cases: found } }) {
+  first({ result: { cases: found }, crypto }) {
     if (!found.length)
       return { say: 'Подозрительных дел в файле нет, поэтому спешить некуда.', chips: ['Самый крупный перевод'] };
-    const [top] = found;
-    const rich = found.reduce((best, item) => (item.now.left > best.now.left ? item : best));
-    const start = rich.now.left ? rich : top;
+    const [top] = found, [rich] = stillIn(found, crypto), start = rich?.item ?? top;
     return {
-      say: rich.now.left
-        ? `Начните с дела «${rich.name}». Там ещё ${money(rich.now.left)}, их можно успеть остановить.`
+      say: rich
+        ? `Начните с дела «${start.name}». Там ещё ${money(rich.left)}, их можно успеть остановить.`
         : `Начните с дела «${top.name}». Риск ${top.score} из 100, выше нет.`,
       more: [`${start.ask}.`, start !== top && `А самый высокий риск у дела «${top.name}»: ${top.score} из 100.`],
       subject: { type: 'case', id: start.number }, items: cards('case', [...new Set([start, top])]),
@@ -14393,9 +14501,11 @@ const { adviceFor, adviceForRow, explainAccount, idsOf } = src_core_explain_js;
 const { total } = src_core_ledger_js;
 const { nextStep, trailIn } = src_core_next_js;
 const { channelName, dayAndClock, duration, few, money, transfers } = src_core_words_js;
+const { stillIn } = src_crypto_words_js;
 const { HOT, button, capital, card, cards, cases } = src_mind_cards_js;
 const { itemOf } = src_mind_about_file_js;
 const { letterAbout } = src_mind_letter_js;
+const { wantsMark } = src_mind_wish_js;
 
 const WHICH = {
   say: 'Про какой счёт или дело рассказать? Назовите номер, например «счёт 162» или «дело 5». Или откройте его на экране.',
@@ -14484,8 +14594,8 @@ const ABOUT_ONE = {
 
   /** Где деньги. Если дело не назвали, показываем все, где их ещё можно остановить. */
   where(world) {
-    const { result, subject } = world, item = subject && itemOf(result, subject), found = item && caseOf(subject, item),
-      chips = ['Что с ним делать?', 'Сколько времени осталось?'];
+    const { result, crypto, asked, text } = world, subject = asked.one || !/счетах|всего|всех/.test(text.toLowerCase()) ? world.subject : null;
+    const item = subject && itemOf(result, subject), found = item && caseOf(subject, item), chips = ['Что с ним делать?', 'Сколько времени осталось?'];
     if (found) return {
       say: found.now.text || 'По файлу не видно, где эти деньги сейчас.',
       more: [found.now.left > 0 && `${found.ask}.`], subject,
@@ -14494,8 +14604,7 @@ const ABOUT_ONE = {
     };
     if (item)
       return { say: 'С этим счётом подозрительных дел нет, искать нечего.', subject, chips: ['С чего начать?'] };
-    const list = result.cases.filter(({ now }) => now.left > 0).sort((a, b) => b.now.left - a.now.left),
-      left = list.reduce((sum, { now }) => sum + now.left, 0);
+    const rest = stillIn(result.cases, crypto), list = rest.map(({ item: one }) => one), left = rest.reduce((sum, one) => sum + one.left, 0);
     if (!list.length)
       return { say: 'Судя по файлу, все подозрительные деньги уже ушли дальше.', chips: ['С чего начать?'] };
     return {
@@ -14628,6 +14737,10 @@ const ABOUT_ONE = {
   mark: about((world, item, subject) => {
     const done = world.marked.some(({ type, id }) => type === subject.type && id === subject.id);
     const name = NAMES[subject.type](item);
+    if (!done && !wantsMark(world.text)) return { // «ты отметил дело 4?» это вопрос, и сам пёс ничего не отмечает
+      say: `Не отмечено: ${name}.`, items: [card(subject.type, item)],
+      buttons: [button('Отметить для проверки', 'mark', subject)], chips: ['Что я отметил?', 'Почему такой риск?'],
+    };
     return {
       say: done ? `Уже отмечено: ${name}.` : `Отметил для проверки ${name}. Найдёте в отчёте.`,
       now: done ? null : { what: 'mark', on: true, ...subject }, chips: ['Что я отметил?', 'Напиши письмо об этом'],
@@ -14675,6 +14788,10 @@ const { HOT, button, byRisk, capital, cards, cases, chosen, conditions, dayOf, g
 
 const CITY = 'Город сам по себе ничего не доказывает: из-за него одного я не лаю.';
 
+/** «Покажи операции в Москве»: город назвали, а в файле его нет. Название узнаём по списку или по большой букве, а «по регионам» это не город. */
+const CITIES = /(?<!\p{L})(?:астан|алмат|шымкент|актоб|караганд|тараз|павлодар|усть|семе[йяею]|атырау|костана|кызылорд|уральск|петропавл|актау|темиртау|туркестан|кокшетау|талдыкорган|экибастуз|москв|ташкент|бишкек)/;
+const NAMED = /(?<!\p{L})(?:[Вв]о?|[Ии]з|[Пп]о) (?:город\p{L}* )?(?!Казахстан|Росси|Excel)\p{Lu}\p{Ll}{2,}/u;
+
 const ABOUT_ROWS = {
   biggest(world) {
     const { result, asked } = world, words = conditions(asked), list = pickRows(result.rows, asked).sort((a, b) => b.amount - a.amount),
@@ -14683,7 +14800,7 @@ const ABOUT_ROWS = {
     const mood = first.risk.score < HOT ? 'Он спокойный' : risky(first) ? 'Он опасный' : 'К нему есть вопросы';
     return {
       say: words
-        ? `${capital(words)}: ${transfers(list.length)}. Самый крупный ${money(first.amount)}, ${day(first.time)}.`
+        ? `${capital(words)}: ${transfers(list.length)} на ${money(total(list))}. Самый крупный ${money(first.amount)}, ${day(first.time)}.`
         : `Самый крупный перевод: ${money(first.amount)}, ${day(first.time)}. ${mood}, риск ${first.risk.score}.`,
       more: [`${first.risk.reasons[0].text}.`], subject: { type: 'row', id: first.id }, items: cards('row', list),
       chips: ['Почему такой риск?', 'Покажи опасные переводы'],
@@ -14732,6 +14849,10 @@ const ABOUT_ROWS = {
   city(world) {
     if (world.asked.city) return chosen(world, ['Покажи опасные переводы', 'В каком городе больше опасных?']);
     if (!world.result.rows.some(row => row.city)) return { say: 'В этом файле не записаны города.', chips: ['Самый опасный день'] };
+    if (NAMED.test(world.text) || CITIES.test(world.text.toLowerCase())) {
+      const list = [...new Set(world.result.rows.map(row => row.city))].filter(Boolean).sort();
+      return { say: 'Такого города в файле нет.', more: [`Есть ${list.join(', ')}.`], chips: ['В каком городе больше опасных?'] };
+    }
     const [first, ...rest] = groupBy(world.result.rows.filter(risky), row => row.city);
     if (!first) return { say: 'Опасных переводов нет ни в одном городе.', chips: ['Что нашлось в файле?'] };
     const others = rest.map(({ key, rows }) => `${key} ${rows.length}`).join(', ');
@@ -14918,84 +15039,6 @@ function numberOf(run, order) {
   if (order && order < room && size === run.length) return { value: value + order, size: size + 1 };
   return size ? { value, size } : null;
 }
-return { orderOf, digits };
-})();
-
-// src/mind/asked.js
-const src_mind_asked_js = (() => {
-// О чём спросили: находим в вопросе счета, переводы, дела, дни, города и суммы из открытого файла.
-// Понимает и «ACC0162», и «счёт 162», и «пятое дело», и «больше 500 тысяч»: вслух номера произносят именно так.
-const { DAY, day, plural } = src_core_words_js;
-const { twins } = src_core_search_js;
-const { sniff } = src_dog_sniff_js;
-const { orderOf } = src_mind_numbers_js;
-
-const HALF = { полмиллиона: 0.5, полтора: 1.5, полторы: 1.5, полутора: 1.5 };
-const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
-const WEEK = [/^воскресен/, /^понедельник/, /^вторник/, /^сред[ауы]$/, /^четверг/, /^пятниц/, /^суббот/];
-const NOUNS = {
-  account: /^(сч[её]т[а-я]{0,3}|клиент[а-я]{0,2}|acc|асс)$/,
-  row: /^(перевод[а-я]{0,2}|операци[а-я]{0,2}|транзакци[а-я]{0,2}|плат[её]ж[а-я]{0,2})$/,
-  case: /^(дел[оауе]|делом|случа[йяюе]|случаем)$/, group: /^групп[ауые]$/ };
-const UNIT = /^(миллион|млн|лям|тыс|к$)/, MEASURE = /^(тенге|тг|руб|доллар|евро|процент|раз|минут|час|дн[яей]|день|год|лет|человек|перевод|операци)/;
-const KINDS = {
-  chain: /^цепоч/, ring: /^(кольц|колец)/, diamond: /^ромб/, collector: /^сборщик/, split: /^(дробл|смурф)/, fan: /^веер/, night: /^ночн\p{L}+$/u,
-  teleport: /^телепорт/, bait: /^нажив/, pyramid: /^пирамид/, copy: /^копирк/, double: /^дубл/, swap: /^подмен/, exchange: /^обменник/,
-  pack: /^ста[яеию]$/, path: /^троп/, amount: /^скач(ок|к)/,
-};
-const NIGHT = /^ноч(ь|ью|и|ам|н\p{L}+)$/u;
-const MORE = /^(больше|свыше|выше|дороже|крупнее|более|от|минимум)$/, LESS = /^(меньше|дешевле|менее|ниже|до)$/;
-
-/** Слова и числа вопроса по отдельности: «ACC0162» → «acc», «0162» */
-const split = text => text.toLowerCase().replaceAll('ё', 'е').replace(/(\d)[ \u00A0](?=\d{3}(?!\d))/g, '$1').match(/\d+(?:[.,]\d+)?|\p{L}+/gu) ?? [];
-
-/**
- * @returns {{ accounts: string[], rows: object[], cases: object[], groups: object[], strangers: string[], one: { type, id }|null,
- *   period: { from, to, title }|null, night: boolean, city: string|null, channel: string|null, kind: string|null, min: number, max: number, bare: boolean }}
- * one: если спросили ровно про одно. bare: в вопросе только номер и больше ничего
- */
-function askedAbout(text, result) {
-  const words = split(text), found = sniff(text, result), { cases, groups } = result;
-  const accounts = new Set(found.accounts), rows = new Set(found.rows), strangers = [...found.strangers, ...lostRows(text, result)];
-  const spoken = { account: new Set(), row: new Set(), case: new Set(), group: new Set() };
-  for (const type of Object.keys(NOUNS)) for (const number of numbersNear(words, NOUNS[type])) spoken[type].add(number);
-  // в вопросе одно число и всё: короткое это номер дела, длинное это счёт
-  if (words.length === 1 && /^\d{1,4}$/.test(words[0])) spoken[Number(words[0]) > cases.length ? 'account' : 'case'].add(Number(words[0]));
-  else if (!Object.values(spoken).some(({ size }) => size) && tails(result).accounts.get(lonely(words))) spoken.account.add(lonely(words));
-
-  for (const id of [...tail(words, result), ...[...spoken.account].map(number => tails(result).accounts.get(number))]) if (id) accounts.add(id);
-  if (!found.rows.length) for (const number of spoken.row) { const row = tails(result).rows.get(number); if (row) rows.add(row); }
-  const pick = (list, numbers) => [...numbers].map(number => (number < 0 ? list.at(-1) : list.find(item => item.number === number))).filter(Boolean);
-  const asked = { accounts: [...accounts], rows: [...rows], cases: pick(cases, spoken.case), groups: pick(groups, spoken.group), strangers };
-  for (const number of spoken.case) if (number > cases.length) strangers.push(`дело ${number}`);
-  for (const number of spoken.group) if (number > groups.length) strangers.push(`группа ${number}`);
-  for (const number of spoken.account) if (number < 10_000 && !tails(result).accounts.has(number)) strangers.push(`счёт ${number}`);
-  const names = [...accounts, ...found.rows.map(({ id }) => id)].map(id => twins(id.toLowerCase()));
-  const bare = words.every(word => /\d/.test(word) || word.length < 2 || names.some(name => name.includes(twins(word))));
-  return {
-    ...asked, one: single(asked), period: periodOf(words, result), night: words.some(word => NIGHT.test(word)),
-    city: cityOf(words, result), channel: channelOf(words), kind: kindOf(words), side: sideOf(words, asked), ...sumsOf(words), bare,
-  };
-}
-
-/** Ничего не открыто или спросили не про файл. */
-const NOTHING = {
-  accounts: [], rows: [], cases: [], groups: [], strangers: [], one: null, period: null, night: false, city: null, channel: null, kind: null, side: null, min: 0, max: Infinity, bare: false,
-};
-
-function single({ accounts, rows, cases, groups }) {
-  if (rows.length === 1 && accounts.every(id => id === rows[0].from || id === rows[0].to)) return { type: 'row', id: rows[0].id };
-  if (accounts.length === 1) return { type: 'account', id: accounts[0] };
-  if (cases.length === 1) return { type: 'case', id: cases[0].number };
-  return groups.length === 1 ? { type: 'group', id: groups[0].number } : null;
-}
-
-/** Номера, похожие на номер операции: «T999999». В файле такого перевода нет. */
-function lostRows(text, result) {
-  const shape = id => id.replace(/\d/g, '0').toUpperCase(), { ids, shapes } = tails(result);
-  return (text.match(/(?<![\p{L}\d])[a-zа-я]{1,4}\d{3,}(?![\p{L}\d])/giu) ?? []).map(word => twins(word.toLowerCase()).toUpperCase())
-    .filter(word => shapes.has(shape(word)) && !ids.has(word));
-}
 
 /** «5», «21 е», «пятого» → число. size: сколько слов оно заняло. */
 function numberAt(words, i) {
@@ -15005,47 +15048,61 @@ function numberAt(words, i) {
   const order = orderOf(word);
   return order ? { value: order, size: 1 } : null;
 }
+return { orderOf, digits, numberAt };
+})();
 
-/** Числа рядом со словом: «дело номер 5», «пятое дело», «счёт 162». */
-function numbersNear(words, noun) {
-  const found = [];
+// src/mind/sums.js
+const src_mind_sums_js = (() => {
+// Про какие суммы спросили: «больше 500 тысяч», «от 100 до 200 тысяч», «ровно по 49900».
+const HALF = { полмиллиона: 0.5, полтора: 1.5, полторы: 1.5, полутора: 1.5 };
+const MORE = /^(больше|свыше|выше|дороже|крупнее|более|от|минимум)$/;
+const LESS = /^(меньше|дешевле|менее|ниже|до|максимум)$/;
+const WHOLE = /^(от|до|минимум|максимум)$/; // «от 5000» берёт и ровно 5000, а «больше 5000» нет
+const UNIT = /^(миллион|млн|лям|тыс|к$)/;
+
+const scaleOf = unit => (/^(миллион|млн|лям)/.test(unit) ? 1e6 : /^(тыс|к$)/.test(unit) ? 1000 : 1);
+
+/** Одна сумма: «500 тысяч», «полмиллиона», «49900 тенге». null, если это не деньги: «больше 5 переводов». */
+function sumAt(words, i) {
+  const own = /^(миллион|млн|лям)/.test(words[i] ?? ''), start = own ? 1 : Number((words[i] ?? '').replace(',', '.')) || HALF[words[i]];
+  const unit = own ? words[i] : words[i] === 'полмиллиона' ? 'млн' : words[words[i + 1] === 'до' ? i + 3 : i + 1] ?? ''; // «от 100 до 200 тысяч»
+  const sum = start * scaleOf(unit);
+  return sum >= 1000 || (sum > 0 && /^(тенге|тг)$/.test(unit)) ? sum : null;
+}
+
+/** «больше 500 тысяч» → min: 500000. «не больше миллиона» → max. «ровно по 49900» → и min, и max. */
+function sumsOf(words) {
+  const from = words.indexOf('между'), [low, and, high, unit = ''] = words.slice(from + 1); // «между 100 и 200 тысяч»
+  const found = { min: 0, max: Infinity, over: false, under: false };
+  if (from >= 0 && and === 'и' && Number(low) && Number(high)) {
+    const times = scaleOf(unit), max = Number(high) * times;
+    if (max >= 1000) return { ...found, min: Number(low) * (low * 1 < 1000 ? times : 1), max };
+  }
   words.forEach((word, i) => {
-    if (!noun.test(word)) return;
-    const from = ['номер', 'под', 'n', 'т', 't'].includes(words[i + 1]) ? i + 2 : i + 1, after = numberAt(words, from),
-      here = after?.value > 0 && !isDate(words, from + after.size);
-    if (here && !/^(тыс|млн|миллион)/.test(words[from + after.size] ?? '')) return found.push(after.value);
-    for (const back of [3, 2, 1]) { const before = numberAt(words, i - back); if (before?.size === back) return found.push(before.value); }
+    const more = MORE.test(word), at = /^(по|на|в)$/.test(words[i + 1] ?? '') ? i + 2 : i + 1;
+    if (/^(ровно|точно)$/.test(word) || (word === 'по' && /^(тенге|тг)$/.test(words[i + 2] ?? ''))) {
+      const sum = sumAt(words, at);
+      if (sum) Object.assign(found, { min: sum, max: sum });
+    }
+    const sum = more || LESS.test(word) ? sumAt(words, i + 1) : null, not = words[i - 1] === 'не';
+    if (!sum) return;
+    if (more !== not) Object.assign(found, { min: sum, over: !not && !WHOLE.test(word) }); // «не больше» это «до»
+    else Object.assign(found, { max: sum, under: !not && !WHOLE.test(word) });
   });
   return found;
 }
-/** «Объясни ещё 162»: вместо «счёт» браузер может услышать «ещё». Одно длинное число без единиц это номер счёта. Но не 102: туда звонят. */
-function lonely(words) {
-  const places = words.flatMap((word, i) => (/^\d+$/.test(word) ? [i] : [])), [i] = places, before = words[i - 1] ?? '', after = words[i + 1] ?? '';
-  if (places.length !== 1 || !/^\d{3,4}$/.test(words[i]) || /^(101|102|103|112)$/.test(words[i])) return null;
-  return MORE.test(before) || LESS.test(before) || UNIT.test(after) || MEASURE.test(after) || monthAt(after) >= 0 ? null : Number(words[i]);
-}
-const isDate = (words, i) => /^числ/.test(words[i] ?? '') || monthAt(words[i]) >= 0;
+return { MORE, LESS, UNIT, sumsOf };
+})();
 
-/** «acc 162»: номер продиктовали голосом, и буквы отделились от цифр. */
-const tail = (words, result) => words.flatMap((word, i) => (/^(acc|асс|аcc|акк)$/.test(word) && /^\d+$/.test(words[i
-  + 1] ?? '') ? [tails(result).accounts.get(Number(words[i + 1]))] : []));
+// src/mind/days.js
+const src_mind_days_js = (() => {
+// За какие дни спросили: «вчера», «24 ноября», «с 23 по 24 ноября», «за неделю», «за ноябрь».
+const { DAY, day, plural } = src_core_words_js;
+const { numberAt } = src_mind_numbers_js;
+const { UNIT } = src_mind_sums_js;
 
-const known = new WeakMap(); // разбор файла → короткие номера: 162 → ACC0162. Если на 162 кончаются два счёта, такой номер не понимаем
-function tails(result) {
-  if (!known.has(result)) {
-    const index = (list, idOf) => {
-      const map = new Map();
-      for (const item of list) {
-        const number = Number(/\d{1,9}$/.exec(idOf(item))?.[0] ?? NaN);
-        map.set(number, map.has(number) ? null : item);
-      }
-      return map;
-    };
-    const ids = new Set(result.rows.map(({ id }) => twins(id.toLowerCase()).toUpperCase()));
-    known.set(result, { ids, shapes: new Set([...ids].map(id => id.replace(/\d/g, '0'))), accounts: index([...result.accounts.keys()], id => id), rows: index(result.rows, row => row.id) });
-  }
-  return known.get(result);
-}
+const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const WEEK = [/^воскресен/, /^понедельник/, /^вторник/, /^сред[ауы]$/, /^четверг/, /^пятниц/, /^суббот/];
 
 const monthAt = word => (word && word.length > 2
   ? MONTHS.findIndex((name, i) => (i === 4 ? /^ма[йяею]$/.test(word) : word.startsWith(name.slice(0, 3))))
@@ -15056,6 +15113,8 @@ const dayStart = time => Math.floor(time / DAY) * DAY;
 function periodOf(words, { summary: { from, to } }) {
   const last = dayStart(to), one = (time, year) => ({ from: time, to: time + DAY - 1, title: `${day(time)}${year ? ` ${year} года` : ''}` }),
     many = count => ({ from: last - (count - 1) * DAY, to: last + DAY - 1, title: `последние ${plural(count, 'день', 'дня', 'дней')}` });
+  const range = rangeOf(words, from, to);
+  if (range) return range;
   for (let i = 0; i < words.length; i++) {
     const [, d, m] = (UNIT.test(words[i + 1] ?? '') ? null : /^(\d{1,2})\.(\d{1,2})$/.exec(words[i])) ?? [], number = d ? null : numberAt(words, i),
       next = number && words[i + number.size];
@@ -15077,6 +15136,32 @@ function periodOf(words, { summary: { from, to } }) {
   return null;
 }
 
+/** «С 23 по 24 ноября», «между 5 и 12 числом», «с 30 октября по 2 ноября». */
+function rangeOf(words, from, to) {
+  const dateAt = i => {
+    const number = numberAt(words, i), month = number ? monthAt(words[i + number.size]) : -1;
+    return number && number.value > 0 && number.value < 32 ? { date: number.value, month, next: i + number.size + (month >= 0 ? 1 : 0) } : null;
+  };
+  for (const [i, word] of words.entries()) {
+    const first = /^(с|со|от|между)$/.test(word) ? dateAt(i + 1) : null;
+    const second = first && (word === 'между' ? /^и$/ : /^(по|до)$/).test(words[first.next] ?? '') ? dateAt(first.next + 1) : null;
+    if (!second || (second.month < 0 && /^(час|мин|тыс|млн|миллион|тенге|тг|раз|процент|перевод|дел|сч[её]т)/.test(words[second.next] ?? ''))) continue;
+    const year = yearAt(words, second.next), month = second.month < 0 ? null : second.month;
+    const place = (date, own) => (year ? Date.UTC(year, own, date) : inFile(date, own, from, to));
+    const end = place(second.date, month), start = place(first.date, first.month < 0 ? new Date(end).getUTCMonth() : first.month);
+    if (start <= end) return { from: start, to: end + DAY - 1, title: `с ${day(start)} до ${day(end)}` };
+  }
+  return weekRange(words, to);
+}
+
+/** «С понедельника по среду»: последние такие дни в файле. */
+function weekRange(words, to) {
+  const at = words.findIndex(word => /^(с|со)$/.test(word)), [first, second] = [at + 1, at + 3].map(i => WEEK.findIndex(name => name.test(words[i] ?? '')));
+  if (at < 0 || first < 0 || second < 0 || !/^(по|до)$/.test(words[at + 2])) return null;
+  const last = dayStart(to), end = last - ((new Date(last).getUTCDay() - second + 7) % 7) * DAY, start = end - ((second - first + 7) % 7) * DAY;
+  return { from: start, to: end + DAY - 1, title: `с ${day(start)} до ${day(end)}` };
+}
+
 /** Год после месяца: «24 ноября 2025 года». Не назвали: null. */
 const yearAt = (words, i) => (/^20\d\d$/.test(words[i] ?? '') ? Number(words[i]) : null);
 
@@ -15092,6 +15177,135 @@ function inFile(date, month, from, to) {
     || d.getUTCMonth() === month)) return time; }
   const end = new Date(to);
   return Date.UTC(end.getUTCFullYear(), month ?? end.getUTCMonth(), date);
+}
+
+const isDate = (words, i) => /^числ/.test(words[i] ?? '') || monthAt(words[i]) >= 0;
+return { monthAt, periodOf, isDate };
+})();
+
+// src/mind/asked.js
+const src_mind_asked_js = (() => {
+// О чём спросили: находим в вопросе счета, переводы, дела, дни, города и суммы из открытого файла.
+// Понимает и «ACC0162», и «счёт 162», и «пятое дело», и «больше 500 тысяч»: вслух номера произносят именно так.
+const { twins } = src_core_search_js;
+const { sniff } = src_dog_sniff_js;
+const { isDate, monthAt, periodOf } = src_mind_days_js;
+const { numberAt } = src_mind_numbers_js;
+const { LESS, MORE, UNIT, sumsOf } = src_mind_sums_js;
+
+const NOUNS = {
+  account: /^(сч[её]т[а-я]{0,3}|клиент[а-я]{0,2}|acc|асс)$/,
+  row: /^(перевод[а-я]{0,2}|операци[а-я]{0,2}|транзакци[а-я]{0,2}|плат[её]ж[а-я]{0,2})$/,
+  case: /^(дел[оауе]|делом|случа[йяюе]|случаем)$/, group: /^групп[ауые]$/ };
+const MEASURE = /^(тенге|тг|руб|доллар|евро|процент|раз|минут|час|дн[яей]|день|год|лет|человек|перевод|операци)/;
+const KINDS = {
+  chain: /^цепоч/, ring: /^(кольц|колец)/, diamond: /^ромб/, collector: /^сборщик/, split: /^(дробл|смурф)/, fan: /^веер/, night: /^ночн\p{L}+$/u,
+  teleport: /^телепорт/, bait: /^нажив/, pyramid: /^пирамид/, copy: /^копирк/, double: /^дубл/, swap: /^подмен/, exchange: /^обменник/,
+  pack: /^ста[яеию]$/, path: /^троп/, amount: /^скач(ок|к)/,
+};
+const NIGHT = /^ноч(ь|ью|и|ам|н\p{L}+)$/u;
+
+/** Слова и числа вопроса по отдельности: «ACC0162» → «acc», «0162» */
+const split = text => text.toLowerCase().replaceAll('ё', 'е').replace(/(\d)[ \u00A0](?=\d{3}(?!\d))/g, '$1').match(/\d+(?:[.,]\d+)?|\p{L}+/gu) ?? [];
+
+/**
+ * @returns {{ accounts: string[], rows: object[], cases: object[], groups: object[], strangers: string[], one: { type, id }|null,
+ *   period: { from, to, title }|null, night: boolean, city: string|null, channel: string|null, kind: string|null,
+ *   min: number, max: number, over: boolean, under: boolean, bare: boolean }}
+ * over и under: сама сумма min или max не подходит, «больше 5000» это уже не 5000
+ * one: если спросили ровно про одно. bare: в вопросе только номер и больше ничего
+ */
+function askedAbout(text, result) {
+  const words = split(text), found = sniff(text, result), { cases, groups } = result;
+  const accounts = new Set(found.accounts), rows = new Set(found.rows), strangers = [...found.strangers, ...lostRows(text, result)];
+  const spoken = { account: new Set(), row: new Set(), case: new Set(), group: new Set() };
+  for (const type of Object.keys(NOUNS)) for (const number of numbersNear(words, NOUNS[type])) spoken[type].add(number);
+  // в вопросе одно число и всё: короткое это номер дела, длинное это счёт
+  if (words.length === 1 && /^\d{1,4}$/.test(words[0])) spoken[Number(words[0]) > cases.length ? 'account' : 'case'].add(Number(words[0]));
+  else if (!Object.values(spoken).some(({ size }) => size) && tails(result).accounts.get(lonely(words))) spoken.account.add(lonely(words));
+
+  for (const id of [...tail(words, result), ...[...spoken.account].map(number => tails(result).accounts.get(number))]) if (id) accounts.add(id);
+  if (!found.rows.length) for (const number of spoken.row) { const row = tails(result).rows.get(number); if (row) rows.add(row); }
+  const pick = (list, numbers) => [...numbers].map(number => (number < 0 ? list.at(-1) : list.find(item => item.number === number))).filter(Boolean);
+  const asked = { accounts: [...accounts], rows: [...rows], cases: pick(cases, spoken.case), groups: pick(groups, spoken.group), strangers };
+  if (!rows.size) for (const number of lostNumbers(words)) strangers.push(`операция ${number}`);
+  for (const number of spoken.case) if (number > cases.length) strangers.push(`дело ${number}`);
+  for (const number of spoken.group) if (number > groups.length) strangers.push(`группа ${number}`);
+  for (const number of spoken.account) if (number < 10_000 && !tails(result).accounts.has(number)) strangers.push(`счёт ${number}`);
+  const names = [...accounts, ...found.rows.map(({ id }) => id)].map(id => twins(id.toLowerCase()));
+  const bare = words.every(word => /\d/.test(word) || word.length < 2 || names.some(name => name.includes(twins(word))));
+  return {
+    ...asked, one: single(asked), period: periodOf(words, result), night: words.some(word => NIGHT.test(word)),
+    city: cityOf(words, result), channel: channelOf(words), kind: kindOf(words), side: sideOf(words, asked), ...sumsOf(words), bare,
+  };
+}
+
+/** Ничего не открыто или спросили не про файл. */
+const NOTHING = {
+  accounts: [], rows: [], cases: [], groups: [], strangers: [], one: null, period: null, night: false, city: null, channel: null, kind: null, side: null, min: 0, max: Infinity, over: false, under: false, bare: false,
+};
+
+function single({ accounts, rows, cases, groups }) {
+  if (rows.length === 1 && accounts.every(id => id === rows[0].from || id === rows[0].to)) return { type: 'row', id: rows[0].id };
+  if (accounts.length === 1) return { type: 'account', id: accounts[0] };
+  if (cases.length === 1) return { type: 'case', id: cases[0].number };
+  return groups.length === 1 ? { type: 'group', id: groups[0].number } : null;
+}
+
+/** Номера, похожие на номер операции: «T999999». В файле такого перевода нет. */
+function lostRows(text, result) {
+  const shape = id => id.replace(/\d/g, '0').toUpperCase(), { ids, shapes } = tails(result);
+  return (text.match(/(?<![\p{L}\d])[a-zа-я]{1,4}\d{3,}(?![\p{L}\d])/giu) ?? []).map(word => twins(word.toLowerCase()).toUpperCase())
+    .filter(word => shapes.has(shape(word)) && !ids.has(word));
+}
+
+/** «Операция 9999», «перевод номер 5123»: одна операция с номером. «Перевод 5000 тенге» и «10 переводов» это не номер. */
+function lostNumbers(words) {
+  return words.flatMap((word, i) => {
+    if (!/^(перевод|операци[яюи]|транзакци[яюи]|плат[её]ж)$/.test(word)) return [];
+    const at = words[i + 1] === 'номер' ? i + 2 : i + 1, after = words[at + 1] ?? '';
+    return /^\d+$/.test(words[at] ?? '') && !UNIT.test(after) && !MEASURE.test(after) && !isDate(words, at + 1) ? [Number(words[at])] : [];
+  });
+}
+
+/** Числа рядом со словом: «дело номер 5», «пятое дело», «счёт 162». */
+function numbersNear(words, noun) {
+  const found = [];
+  words.forEach((word, i) => {
+    if (!noun.test(word)) return;
+    const from = ['номер', 'под', 'n', 'т', 't'].includes(words[i + 1]) ? i + 2 : i + 1, after = numberAt(words, from),
+      here = after?.value > 0 && !isDate(words, from + after.size);
+    if (here && !/^(тыс|млн|миллион)/.test(words[from + after.size] ?? '')) return found.push(after.value);
+    for (const back of [3, 2, 1]) { const before = numberAt(words, i - back); if (before?.size === back) return found.push(before.value); }
+  });
+  return found;
+}
+/** «Объясни ещё 162»: вместо «счёт» браузер может услышать «ещё». Одно длинное число без единиц это номер счёта. Но не 102: туда звонят. */
+function lonely(words) {
+  const places = words.flatMap((word, i) => (/^\d+$/.test(word) ? [i] : [])), [i] = places, before = words[i - 1] ?? '', after = words[i + 1] ?? '';
+  if (places.length !== 1 || !/^\d{3,4}$/.test(words[i]) || /^(101|102|103|112)$/.test(words[i])) return null;
+  return MORE.test(before) || LESS.test(before) || UNIT.test(after) || MEASURE.test(after) || monthAt(after) >= 0 ? null : Number(words[i]);
+}
+
+/** «acc 162»: номер продиктовали голосом, и буквы отделились от цифр. */
+const tail = (words, result) => words.flatMap((word, i) => (/^(acc|асс|аcc|акк)$/.test(word) && /^\d+$/.test(words[i
+  + 1] ?? '') ? [tails(result).accounts.get(Number(words[i + 1]))] : []));
+
+const known = new WeakMap(); // разбор файла → короткие номера: 162 → ACC0162. Если на 162 кончаются два счёта, такой номер не понимаем
+function tails(result) {
+  if (!known.has(result)) {
+    const index = (list, idOf) => {
+      const map = new Map();
+      for (const item of list) {
+        const number = Number(/\d{1,9}$/.exec(idOf(item))?.[0] ?? NaN);
+        map.set(number, map.has(number) ? null : item);
+      }
+      return map;
+    };
+    const ids = new Set(result.rows.map(({ id }) => twins(id.toLowerCase()).toUpperCase()));
+    known.set(result, { ids, shapes: new Set([...ids].map(id => id.replace(/\d/g, '0'))), accounts: index([...result.accounts.keys()], id => id), rows: index(result.rows, row => row.id) });
+  }
+  return known.get(result);
 }
 
 /** «в Караганде» → «Караганда». Сравниваем начало слова, потому что город стоит в любом падеже. */
@@ -15129,26 +15343,6 @@ function numberAfter(words, i) {
 /** «Ночная серия» это схема, а «ночные переводы» просто переводы ночью. */
 const kindOf = words => Object.keys(KINDS).find(kind => words.some((word, i) => KINDS[kind].test(word)
   && !(kind === 'night' && NOUNS.row.test(words[i + 1] ?? '')))) ?? null;
-
-const scaleOf = unit => (/^(миллион|млн|лям)/.test(unit) ? 1e6 : /^(тыс|к$)/.test(unit) ? 1000 : 1);
-
-/** «больше 500 тысяч» → min: 500000. «меньше миллиона» → max. */
-function sumsOf(words) {
-  const from = words.indexOf('между'), [low, and, high, unit = ''] = words.slice(from + 1); // «между 100 и 200 тысяч»
-  if (from >= 0 && and === 'и' && Number(low) && Number(high)) {
-    const times = scaleOf(unit), max = Number(high) * times;
-    if (max >= 1000) return { min: Number(low) * (low * 1 < 1000 ? times : 1), max };
-  }
-  const at = (word, i) => {
-    if (!MORE.test(word) && !LESS.test(word)) return null;
-    const own = /^(миллион|млн|лям)/.test(words[i + 1] ?? ''),
-      start = own ? 1 : Number((words[i + 1] ?? '').replace(',', '.')) || HALF[words[i + 1]];
-    const unit = own ? words[i + 1] : words[i + 1] === 'полмиллиона' ? 'млн' : words[words[i + 2] === 'до' ? i + 4 : i + 2] ?? '';
-    const sum = start * scaleOf(unit);
-    return sum >= 1000 ? { [MORE.test(word) ? 'min' : 'max']: sum } : null;
-  };
-  return Object.assign({ min: 0, max: Infinity }, ...words.map(at).filter(Boolean));
-}
 return { askedAbout, NOTHING };
 })();
 
@@ -15353,10 +15547,12 @@ const ONE = new Set(Object.keys(ABOUT_ONE)), LISTS = new Set(['danger', 'biggest
 const LOUD = /ла[йяе]|гав|трево|буди|беспоко|порог|планк|чувствит|границ|сигнал/;
 
 // «не отмечай», «сними отметку» и другие просьбы чего-то не делать
-const NOT = /(?<!\p{L})(?:не (?:(?:надо|нужно|стоит) )?(?:\p{L}+ )?(?:отмеча|помеча|добавля|открыва|пуска|запуска|показыва|пиш|писать)|(?:сними|снять|убери|убрать|отмени) )/u;
+const NOT = /(?<!\p{L})(?:не (?:(?:надо|нужно|стоит) )?(?:\p{L}+ )?(?:отмеча|помеча|добавля|открыва|пуска|запуска|показыва|пиш|писать|меня|измен|поменя|трога|став|поднима|опуска|сниж|повыш)|(?:сними|снять|убери|убрать|отмени) )/u;
 const NO_MARK = /(?<!\p{L})не (?:(?:надо|нужно|стоит) )?(?:став\p{L}*|дела\p{L}+) (?:\p{L}+ )?(?:отмет|помет)/u;
 const MARKS = /(?:отмет|отмеч|помет|помеч|отч[её]т)/;
-const DOES = new Set(['mark', 'open', 'run', 'letter', 'danger', 'report']);
+const DOES = new Set(['mark', 'open', 'run', 'letter', 'danger', 'report', 'limit']);
+// просят спрятать или показать числа, а сеть слышит здесь «перестань» и думает про голос
+const COVER = /(?:показыва|прят|пряч|скры)\p{L}* (?:\p{L}+ )?(?:сумм|цифр|номер|числ)/u;
 
 /** Как спросить о каждой теме. Эти же слова стоят на кнопках, когда пёс не уверен. */
 const QUESTIONS = {
@@ -15415,7 +15611,7 @@ function reply(question, world) {
   net ??= unpack(NET);
   const text = digits(question); // «сто шестьдесят два» → «162»
   const asked = world.result ? askedAbout(text, world.result) : NOTHING, guesses = understand(text);
-  const topic = choose(guesses, asked, world, text.toLowerCase()), subject = asked.one ?? world.subject ?? null;
+  const topic = choose(guesses, asked, world, text.toLowerCase()), subject = asked.one ?? (several(asked) ? null : world.subject ?? null);
   const answer = answerFor(topic, { ...world, asked, subject, text, guesses });
   return {
     // назвали дело или счёт: дальше «он» и «это дело» значат уже их
@@ -15426,6 +15622,8 @@ function reply(question, world) {
   };
 }
 const list = value => (value ?? []).filter(Boolean);
+/** Назвали сразу несколько: открытое на экране дело тут ни при чём. */
+const several = ({ accounts, cases, rows, groups }) => Math.max(accounts.length, cases.length, rows.length, groups.length) > 1;
 
 /** «Привет, как дела, есть что проверить?» Слушаем вопрос целиком и без приветствия, а верим тому, что понятнее. */
 function understand(text) {
@@ -15443,15 +15641,17 @@ function choose([best, ...rest], asked, { result, subject }, text) {
   const named = asked.one || asked.accounts.length || asked.cases.length;
   if (asked.strangers.length && !named && (best.share < 0.6 || ONE.has(best.topic))) return 'missing';
   if (asked.bare && named) return 'about';
+  if (COVER.test(text)) return 'hide';
   if (NOT.test(text) || NO_MARK.test(text)) {
     if (MARKS.test(text) && !/не (?:открыва|показыва|пиш)/.test(text)) return 'unmark';
     if (DOES.has(best.topic)) return 'refrain';
   }
   const which = result && !named ? whichOf(text) : null;
   if (which) return which;
+  if (/(?<!\p{L})(?:пусти|запусти) (?:пса|тазы|собаку)/.test(text)) return 'run';
   if (
     asked.accounts.length === 2
-      && (/(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text) || COMPARE.test(text)))
+      && (ONE.has(best.topic) || best.share < SURE || /(связ|знаком|общ|между|друг|вместе|плат|перевод)/.test(text) || COMPARE.test(text)))
     return 'pair';
   if ((asked.kind || /странност/.test(text)) && !named && /что (это )?(такое|значит|за)|как работает/.test(text))
     return 'scheme';
@@ -15461,7 +15661,11 @@ function choose([best, ...rest], asked, { result, subject }, text) {
     'summary', 'parts', 'other', 'count', 'more', 'iban', 'hello', 'mood', 'top', 'leaders',
     ...(asked.one?.type === 'row' ? ['biggest'] : [])
   ];
-  if (best.topic === 'count' && asked.period && !named) return 'date';
+  if (best.topic === 'count' && !named) { // «сколько опасных переводов больше 500 тысяч», а не «сколько всего»
+    const about = whatOf(asked);
+    if (about) return /опасн|подозр/.test(text) ? 'danger' : about;
+  }
+  if (best.topic === 'run' && /программ|приложени|раздел/.test(text)) return 'tour';
   if (best.topic === 'date' && !asked.period && (asked.min > 0 || asked.max < Infinity)) return 'biggest';
   if (best.topic === 'kinds' && asked.night && !asked.kind) return 'night';
   if (best.topic === 'hours' && asked.night) return /опасн|подозр/.test(text) ? 'danger' : 'night';
@@ -15469,14 +15673,12 @@ function choose([best, ...rest], asked, { result, subject }, text) {
     return 'why';
   if (best.share >= SURE) return result && named && loose.includes(best.topic) ? 'about' : best.topic;
   if (named) return [best, ...rest.slice(0, 2)].find(({ topic }) => ONE.has(topic))?.topic ?? 'about';
-  if (asked.period) return 'date';
-  if (asked.city) return 'city';
-  if (asked.kind) return 'kinds';
-  if (asked.min > 0 || asked.max < Infinity) return 'biggest';
-  if (asked.night) return 'night';
-  if (asked.channel) return 'way';
-  return isForeign(text) ? 'foreign' : 'unsure';
+  return whatOf(asked) ?? (isForeign(text) ? 'foreign' : 'unsure');
 }
+
+/** Номера нет, но назвали день, город, схему или сумму: тогда спросили о них. */
+const whatOf = ({ period, city, kind, min, max, night, channel }) => (period ? 'date' : city ? 'city' : kind ? 'kinds'
+  : min > 0 || max < Infinity ? 'biggest' : night ? 'night' : channel ? 'way' : null);
 
 /** Спросили по-казахски или по-английски. Названия вроде Kaspi и номера счетов не в счёт. */
 function isForeign(text) {
@@ -16111,8 +16313,8 @@ const { moneyIn } = src_core_cases_js;
 const { SUSPICIOUS } = src_core_score_js;
 const { rowParts, search } = src_core_search_js;
 const { money, number, plural, shortDay } = src_core_words_js;
-const { stillThere } = src_crypto_words_js;
-const { open, redraw, walletsOf } = src_ui_app_js;
+const { stillIn } = src_crypto_words_js;
+const { open, redraw } = src_ui_app_js;
 const { onOpen } = src_ui_files_js;
 const { openChat } = src_ui_chat_js;
 const { askDog } = src_ui_chat_talk_js;
@@ -16131,8 +16333,7 @@ onOpen(() => Object.assign(view, { query: '', show: 'all', table: {} }));
 function dangerScreen() {
   const { cases } = app.result, rows = app.result.rows.filter(row => row.risk.score >= SUSPICIOUS);
   if (!rows.length) return calm();
-  const urgent = cases.map(item => ({ item, left: stillThere(item, walletsOf(item.rows)) })).filter(({ left }) => left > 0)
-    .sort((a, b) => b.left - a.left);
+  const urgent = stillIn(cases, app.crypto);
   const stays = new Set(urgent.flatMap(({ item }) => item.rows.map(row => row.id))), left = urgent.reduce((sum, one) => sum + one.left, 0);
 
   const LISTS = { all: rows, left: rows.filter(row => stays.has(row.id)), marked: rows.filter(row => isMarked('row', row.id)) };
@@ -16290,7 +16491,7 @@ function checkAnswer(answer, { data, marks }) {
  * сумма, а «со счёта 3 перевода» количество.
  */
 const isAccount = (text, from, until) =>
-  /(?<!\p{L})сч[её]т(?:а|у|ом|е)?\s*[:—–-]?\s*(№\s*)?$/iu.test(text.slice(0, from)) && /^\d+$/.test(text.slice(from, until))
+  /(?<!\p{L})(?:сч[её]т(?:а|у|ом|е)?|карт(?:а|ы|у|е|ой))\s*[:—–-]?\s*(№\s*)?$/iu.test(text.slice(0, from)) && /^\d+$/.test(text.slice(from, until))
   && !/^\s*(раз|перевод|платеж|платёж|операц|человек|люд|мину|час|дн|день|сут|недел|месяц|год|лет|процент)/iu
     .test(text.slice(until));
 /** В файле только тенге. */
@@ -18058,6 +18259,7 @@ return { dutyFeed };
 // src/ui/duty-rights.js
 const src_ui_duty_rights_js = (() => {
 // Правая половина «Дежурства»: что псу можно и как ему себя вести. Каждое разрешение даёт человек и в любой момент забирает.
+const { SUSPICIOUS } = src_core_score_js;
 const { plural } = src_core_words_js;
 const { canHear } = src_dog_ears_js;
 const { askNotify, canNotify } = src_dog_notify_js;
@@ -18072,7 +18274,7 @@ const { allow, forget, setHide, setLimit, setSound } = src_ui_post_js;
 const { look, watch } = src_ui_post_watch_js;
 const { app } = src_ui_state_js;
 
-const FROM = 40, TO = 95;
+const FROM = SUSPICIOUS, TO = 95;
 let voicesCame = () => {};
 onVoices(() => voicesCame());
 
