@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6cOX7E3jB87AhQcAa55bViPCpv3Oyo+FbFTpDiWfIeU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ct+H7Bw0tad/BPMgLpiELW6GOQbUXpMamZOI4Ggb08U='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -5830,10 +5830,14 @@ const ROLES = {
   odd: 'странный перевод', shop: 'магазин', plain: 'обычный счёт',
 };
 
-// Эти люди скорее сами пострадали: им звонят, а не подозревают
+// Эти люди скорее сами пострадали: им звонят, а не подозревают. card: чужой платит картой, которую у них украли
 const VICTIMS = new Set([
-  'start', 'giver', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver', 'client', 'player',
+  'start', 'giver', 'payer', 'lured', 'tested', 'doubled', 'spike', 'odd', 'receiver', 'client', 'player', 'card',
 ]);
+/** Был ли человек в этом деле пострадавшим. Простой получатель не в счёт: про него ничего не ясно. */
+const suffered = role => VICTIMS.has(role) && role !== 'receiver';
+/** По кому дела связываются в группы. Украденная карта сюда входит: в двух делах ею платит, скорее всего, один вор. */
+const linksCases = role => !VICTIMS.has(role) || role === 'card';
 
 /** Для каждого вида дела: раздаёт роли через note(счёт, роль, текст, о каких переводах). */
 const BY_KIND = {
@@ -5908,7 +5912,7 @@ function noteTrail({ rows }, note) {
     }
   }
 }
-return { ROLES, VICTIMS, BY_KIND, sentFirst };
+return { ROLES, VICTIMS, suffered, linksCases, BY_KIND, sentFirst };
 })();
 
 // src/core/stories.js
@@ -6284,46 +6288,47 @@ const { lowerFirst, money, people, transfers } = src_core_words_js;
 const { distinct, total } = src_core_ledger_js;
 const { QUIET, ROLE_WEIGHT, VICTIM_LIMIT } = src_core_nose_js;
 const { combine, levelOf, mainReason, topReasons } = src_core_score_js;
-const { BY_KIND, ROLES, VICTIMS } = src_core_roles_js;
+const { BY_KIND, ROLES, VICTIMS, linksCases, suffered } = src_core_roles_js;
 
 function scoreAccounts(book, cases) {
   const notes = new Map(), casesOf = new Map();
   for (const item of cases) {
     item.roles = Object.create(null); // кем был счёт именно в этом деле
-    item.suspects = new Set(); // кто двигал чужие деньги: по ним дела связываются в группы
+    item.suspects = new Set(); // по ним дела связываются в группы
     BY_KIND[item.kind]?.(item, (id, role, text, rows) => { // rows: о каких переводах сказано, если не обо всех
       if (!notes.has(id)) notes.set(id, []);
       const say = typeof text === 'function' ? text : () => text; // в тексте есть номер другого счёта
       notes.get(id).push({ role, weight: ROLE_WEIGHT[role], text: say(hub => hub), say, item, rows });
       item.roles[id] ??= ROLES[role];
-      if (!VICTIMS.has(role)) item.suspects.add(id);
+      if (linksCases(role)) item.suspects.add(id);
     });
     for (const id of item.accounts) casesOf.set(id, [...(casesOf.get(id) ?? []), item]);
   }
 
   for (const account of book.accounts.values()) {
-    const found = oncePerRole(notes.get(account.id) ?? []), strange = strangest(account);
+    const found = weigh(notes.get(account.id) ?? []), strange = strangest(account);
     const reasons = found.length ? topReasons(found) : calmAccount(account, strange);
     const score = found.length ? accountScore(found) : Math.min(QUIET.limit, Math.round(strange.score));
     account.risk = { score, level: levelOf(score), reasons };
     account.notes = found; // всё, что известно про счёт: по одной записи на дело
     account.role = ROLES[found[0]?.role ?? (account.shop ? 'shop' : 'plain')];
-    account.victim = found.some(item => item.role !== 'receiver') && found.every(item => VICTIMS.has(item.role));
+    account.victim = found.some(({ role }) => suffered(role)) && found.every(({ role }) => VICTIMS.has(role));
     account.cases = casesOf.get(account.id) ?? [];
   }
 }
 
 /**
- * Одну и ту же роль считаем один раз, по делу с самой большой суммой. У повторов вес ноль, поэтому на экране
- * его не видно.
+ * Одну и ту же роль считаем один раз, по делу с самой большой суммой. А если счёт в чём-то подозревают, то дела,
+ * где он сам пострадал, оценку не поднимают: от того, что человека обманули, он не подозрительнее. У таких
+ * записей вес ноль, поэтому на экране его не видно.
  */
-function oncePerRole(notes) {
-  const seen = new Set();
+function weigh(notes) {
+  const seen = new Set(), suspect = notes.some(({ role }) => !VICTIMS.has(role));
   return [...notes].sort((a, b) => b.weight - a.weight || b.item.amount - a.item.amount)
     .map(note => {
-      const again = seen.has(note.role);
+      const idle = seen.has(note.role) || (suspect && suffered(note.role));
       seen.add(note.role);
-      return again ? { ...note, weight: 0 } : note;
+      return idle ? { ...note, weight: 0 } : note;
     });
 }
 
@@ -10154,12 +10159,18 @@ function readable(labels, taken) {
 const covered = (spot, boxes) => Math.max(0, ...boxes.map(box => overlap(spot, box)))
   / ((spot.right - spot.left) * (spot.bottom - spot.top));
 
+/**
+ * Чью сумму писать у номера счёта. У соседа это только его перевод со своим счётом: сборщику платят многие, и чужая
+ * сумма у его номера соврала бы. Она останется на своей стрелке.
+ */
+const captionLink = ({ id, parent }, links, busy = new Set()) => links.find(({ key, from, to, hot }) =>
+  hot.length && !busy.has(key) && [from, to].includes(id) && (!parent || [from, to].includes(parent)));
+
 /** Если номер счёта стоит сбоку от кружка, сумму пишем под ним, а стрелка остаётся чистой. */
 function besideNodes(links, nodes, words) {
   const labels = new Map();
   for (const node of nodes.filter(({ aside, place, wallet }) => aside && place === 'main' && !wallet)) {
-    const link = links.find(({ key, from, to, hot }) =>
-      hot.length && !labels.has(key) && (from === node.id || to === node.id));
+    const link = captionLink(node, links, labels);
     if (!link) continue;
     const lines = linesOf(node, words.get(link.key));
     const x = node.x + node.aside * (node.r + 9);
@@ -10276,7 +10287,7 @@ const overlap = (a, b) =>
     * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 const inside = (box, point) => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom;
 const sum = list => list.reduce((all, value) => all + value, 0);
-return { LINE, ABOVE, BELOW, shortId, labelWords, sumWidth, placeLabels, roleWidth, captionWidth, OVER, idHalf, roleHalf, nodeBoxes };
+return { LINE, ABOVE, BELOW, shortId, labelWords, sumWidth, placeLabels, captionLink, roleWidth, captionWidth, OVER, idHalf, roleHalf, nodeBoxes };
 })();
 
 // src/graph/faces.js
@@ -10538,7 +10549,7 @@ return { drawGraph };
 // src/graph/columns.js
 const src_graph_columns_js = (() => {
 // Столбцы графа слева направо: один столбец это один шаг денег. Только числа, без страницы.
-const { captionWidth, idHalf, roleHalf, roleWidth, sumWidth } = src_graph_labels_js;
+const { captionLink, captionWidth, idHalf, roleHalf, roleWidth, sumWidth } = src_graph_labels_js;
 
 const SIDE = 56;                // от крайнего столбца до края рисунка
 // расстояние между столбцами. bare: на стрелках нет сумм, wide: стрелки наклонные или рядом с временем ещё и дата
@@ -10677,7 +10688,7 @@ function margins(nodes, edges, { width, steps, links, words, most, step, near })
         TIGHT[node.place].r
           + 14
           + captionWidth(node,
-            words.get(links.find(link => link.hot.length && [link.from, link.to].includes(node.id))?.key))));
+            words.get(captionLink(node, links)?.key))));
     });
     // все суммы ушли к номерам счетов
     const bare = steps === 1 || (steps === 2 && edges.every(([{ id }]) => aside.has(id)));
@@ -18561,10 +18572,11 @@ function rulesScreen() {
         'Торговля: покупатели платят понемногу почти каждый день, а выручка лежит на счёте или уходит одним и тем же людям.',
         'На посту он ещё и ждёт: если давний счёт днём отправил с сайта первую крупную сумму, это может быть начало зарплаты.')),
       more('Чего пёс не знает', points(
-        'Кто виноват. Первый счёт в цепочке часто принадлежит обманутому человеку, поэтому ему мы ставим средний риск. Выше он бывает, '
-          + 'если деньги к нему вернулись или этот счёт заметили и в другой схеме.',
+        'Кто виноват. Первый счёт в цепочке часто принадлежит обманутому человеку, а карту в двух городах могли украсть. Поэтому им '
+          + 'мы ставим средний риск. Выше он бывает, если деньги к человеку вернулись или его счёт заметили и в другой схеме.',
         'Что было до первой строки файла.',
-        'Почему человек отправил крупную сумму. Иногда это честный перевод, и пёс ошибается.',
+        'Почему человек отправил крупную сумму. Иногда это честный перевод, и пёс ошибается. Пример: откройте «Точность», город '
+          + '№ 5023. Там честная покупка на 2 743 957 ₸ получила 75.',
         'Чем торгует продавец. Если в файле всего пара дней и он сразу рассчитался с поставщиком, он похож на сборщика. '
           + 'Новый магазин, откуда каждый вечер забирают всю выручку, тоже.',
         `Цепочку, где деньги лежали на счёте дольше ${NOSE.chain.wait / HOUR} часов, он может пропустить.`,
@@ -18698,6 +18710,7 @@ function drawRail(rail, { onTour, install }) {
   const link = part => el('a',
     {
       href: `#${part.id}`,
+      title: part.title, // в узком окне от раздела остаётся один значок
       class: [part.apart && 'apart', part.rare && 'rare'].filter(Boolean).join(' '),
       'data-tour': `part-${part.id}`,
       'aria-current': app.tab === part.id ? 'page' : null,
@@ -18711,7 +18724,7 @@ function drawRail(rail, { onTour, install }) {
     el('nav', { 'aria-label': 'Разделы' },
       !app.result
         && el('button.quiet',
-          { type: 'button', onclick: () => chooseFile() },
+          { type: 'button', title: 'Открыть файл', onclick: () => chooseFile() },
           icon('file'),
           el('span', null, 'Открыть файл')),
       parts.slice(0, 2).map(link),
@@ -18726,8 +18739,8 @@ function drawRail(rail, { onTour, install }) {
       { title: 'Обучение', icon: 'play', onclick: onTour }, ...fileItems(),
     ], { style: 'button.quiet', up: true })),
     el('div.rail-foot', null,
-      install && el('button.quiet', { type: 'button', onclick: install }, icon('save'), el('span', null, 'Установить')),
-      el('button.quiet', { type: 'button', onclick: onTour }, icon('play'), el('span', null, 'Обучение')),
+      install && el('button.quiet', { type: 'button', title: 'Установить', onclick: install }, icon('save'), el('span', null, 'Установить')),
+      el('button.quiet', { type: 'button', title: 'Обучение', onclick: onTour }, icon('play'), el('span', null, 'Обучение')),
       fileMenu()));
 }
 
