@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Приложение может обращаться только к своим файлам. Таблица с переводами остаётся на компьютере. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ct+H7Bw0tad/BPMgLpiELW6GOQbUXpMamZOI4Ggb08U='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5Yg82m4G2TfZVuSkytEkkP0JZSrdjuTV3XwfU3fMktU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Тазы</title>
   <meta name="description" content="Находит подозрительные переводы, показывает путь денег и объясняет, почему">
   <meta name="theme-color" content="#f4f5f7">
@@ -60,7 +60,11 @@ summary { cursor: pointer; }
 
 /* Кнопки и поля */
 button, input, select { color: inherit; font: inherit; }
-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); font-weight: 600; cursor: pointer; transition: background-color var(--quick), border-color var(--quick); }
+button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px;
+  padding: 6px 14px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg);
+  font-weight: 600; cursor: pointer; transition: background-color var(--quick), border-color var(--quick);
+}
 @media (hover: hover) { button:hover { background: var(--hover); } }
 button:active { background: var(--pick); }
 button:disabled { opacity: .45; cursor: default; }
@@ -70,16 +74,27 @@ button.marked { border-color: var(--edge); background: var(--pick); }
 button.quiet { border-color: transparent; background: none; color: var(--mute); }
 @media (hover: hover) { button.quiet:hover { background: var(--hover); color: var(--ink); } }
 button.icon { width: 36px; padding: 0; }
-button.link { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: none; font-weight: 500; text-align: inherit; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 3px; }
+button.link {
+  display: inline; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: none;
+  font-weight: 500; text-align: inherit; text-decoration: underline; text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
 .keep { white-space: nowrap; }
 @media (hover: hover) { button.link:hover { text-decoration-color: currentColor; } }
-input:not([type=file], [type=range], [type=checkbox]) { min-height: 36px; padding: 6px 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); }
+input:not([type=file], [type=range], [type=checkbox]) {
+  min-height: 36px; padding: 6px 12px; border: 1px solid var(--edge); border-radius: 8px;
+  background: var(--bg);
+}
 input::placeholder { color: var(--mute); opacity: 1; }
 svg.i { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Выбор из списка: выглядит как подпись, открывается как обычное меню системы */
 .pick-one { position: relative; display: inline-flex; align-items: center; min-width: 0; color: var(--mute); }
-.pick-one select { appearance: none; field-sizing: content; max-width: 158px; min-height: 30px; padding: 3px 24px 3px 8px; margin-left: -8px; border: 0; border-radius: 6px; background: none; font-size: 13px; font-weight: 500; text-overflow: ellipsis; cursor: pointer; }
+.pick-one select {
+  appearance: none; field-sizing: content; max-width: 158px; min-height: 30px; padding: 3px 24px 3px 8px;
+  margin-left: -8px; border: 0; border-radius: 6px; background: none; font-size: 13px; font-weight: 500;
+  text-overflow: ellipsis; cursor: pointer;
+}
 @media (hover: hover) { .pick-one select:hover { background: var(--hover); color: var(--ink); } }
 .pick-one svg.i { position: absolute; right: 5px; width: 13px; height: 13px; pointer-events: none; }
 
@@ -102,11 +117,17 @@ svg.i { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor;
 .dog-art { display: block; overflow: visible; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-delay: 0s !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
 }
 
 /* Вопрос поверх экрана */
-.question { width: min(460px, calc(100vw - 24px)); margin: auto; padding: 22px 24px 20px; border: 0; border-radius: 16px; background: var(--bg); color: var(--ink); box-shadow: 0 20px 50px rgb(15 18 24 / .35); }
+.question {
+  width: min(460px, calc(100vw - 24px)); margin: auto; padding: 22px 24px 20px; border: 0;
+  border-radius: 16px; background: var(--bg); color: var(--ink); box-shadow: 0 20px 50px rgb(15 18 24 / .35);
+}
 .question::backdrop { background: rgb(15 18 24 / .5); }
 .question h2 { font-size: 21px; }
 .question p { margin-top: 8px; font-size: 16px; }
@@ -122,21 +143,39 @@ body.bare #rail { display: none; }
 .no-start { margin: auto; padding: 24px; max-width: 46ch; animation: late 0s 2s both; }
 @keyframes late { from { visibility: hidden; } }
 
-#rail { display: flex; flex-direction: column; padding: 14px 10px 10px; background: var(--rail); border-right: 1px solid var(--line); user-select: none; }
-#rail .brand { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 14px; padding-inline: 8px; color: inherit; font-size: 18px; font-weight: 700; letter-spacing: -.01em; text-decoration: none; }
+#rail {
+  display: flex; flex-direction: column; padding: 14px 10px 10px; background: var(--rail);
+  border-right: 1px solid var(--line); user-select: none;
+}
+#rail .brand {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 14px; padding-inline: 8px;
+  color: inherit; font-size: 18px; font-weight: 700; letter-spacing: -.01em; text-decoration: none;
+}
 .logo { flex: none; width: 30px; height: 30px; overflow: visible; }
 #rail nav { display: flex; flex-direction: column; gap: 2px; }
-#rail nav > :is(a, button) { display: flex; align-items: center; gap: 11px; min-height: 40px; padding-inline: 10px; border-radius: 8px; color: #3b4350; font-size: 15px; font-weight: 500; text-decoration: none; transition: background-color var(--quick); }
+#rail nav > :is(a, button) {
+  display: flex; align-items: center; gap: 11px; min-height: 40px; padding-inline: 10px; border-radius: 8px;
+  color: #3b4350; font-size: 15px; font-weight: 500; text-decoration: none;
+  transition: background-color var(--quick);
+}
 @media (hover: hover) { #rail nav > :is(a, button):hover { background: var(--hover); color: var(--ink); } }
 #rail nav > [aria-current] { background: var(--pick); color: var(--ink); font-weight: 600; }
 #rail nav > .apart { margin-top: 14px; }
 #rail nav > button { justify-content: flex-start; padding-block: 0; }
 #rail nav small { margin-left: auto; color: var(--mute); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-#rail .alarms { min-width: 20px; margin-left: auto; padding: 1px 6px; border-radius: 10px; background: var(--high); color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+#rail .alarms {
+  min-width: 20px; margin-left: auto; padding: 1px 6px; border-radius: 10px; background: var(--high);
+  color: #fff; font-size: 12px; line-height: 18px; text-align: center;
+}
 #rail nav > .menu { display: none; }
 
 /* Тревога, когда окошка с псом рядом нет */
-.alarm-note { position: fixed; right: 20px; bottom: 20px; z-index: 55; display: flex; align-items: flex-start; gap: 12px; width: min(430px, calc(100vw - 24px)); padding: 14px 10px 14px 14px; border-radius: 14px; background: var(--bg); box-shadow: 0 0 0 1px rgb(21 24 30 / .1), 0 14px 40px rgb(21 24 30 / .28); animation: note .3s cubic-bezier(.2, .8, .2, 1); }
+.alarm-note {
+  position: fixed; right: 20px; bottom: 20px; z-index: 55; display: flex; align-items: flex-start; gap: 12px;
+  width: min(430px, calc(100vw - 24px)); padding: 14px 10px 14px 14px; border-radius: 14px;
+  background: var(--bg); box-shadow: 0 0 0 1px rgb(21 24 30 / .1), 0 14px 40px rgb(21 24 30 / .28);
+  animation: note .3s cubic-bezier(.2, .8, .2, 1);
+}
 @keyframes note { from { transform: translateY(20px); opacity: 0; } }
 .alarm-note .logo { flex: none; width: 40px; height: 40px; }
 .alarm-note > div { flex: 1; }
@@ -156,9 +195,17 @@ body.bare #rail { display: none; }
 /* Меню под кнопкой */
 .menu { position: relative; }
 .menu > button svg:last-child:not(:first-child) { width: 13px; height: 13px; }
-.menu-list { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 248px; padding: 5px; border-radius: 12px; background: var(--bg); box-shadow: 0 0 0 1px rgb(21 24 30 / .08), 0 12px 32px rgb(21 24 30 / .18); animation: pop 140ms cubic-bezier(.2, .8, .2, 1); }
+.menu-list {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 248px; padding: 5px;
+  border-radius: 12px; background: var(--bg);
+  box-shadow: 0 0 0 1px rgb(21 24 30 / .08), 0 12px 32px rgb(21 24 30 / .18);
+  animation: pop 140ms cubic-bezier(.2, .8, .2, 1);
+}
 .menu-list.up { top: auto; bottom: calc(100% + 6px); right: auto; left: 0; }
-.menu-list button { display: flex; justify-content: flex-start; width: 100%; min-height: 40px; padding: 7px 10px; gap: 11px; border: 0; background: none; font-size: 14px; font-weight: 500; text-align: left; }
+.menu-list button {
+  display: flex; justify-content: flex-start; width: 100%; min-height: 40px; padding: 7px 10px; gap: 11px;
+  border: 0; background: none; font-size: 14px; font-weight: 500; text-align: left;
+}
 .menu-list button:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
 .menu-list button svg { color: var(--mute); }
 .menu-list small { display: block; color: var(--mute); font-size: 12.5px; font-weight: 400; }
@@ -188,7 +235,11 @@ body.bare #rail { display: none; }
 .welcome .hint { display: flex; align-items: center; gap: 7px; margin-top: 18px; }
 .welcome .hint svg { width: 15px; height: 15px; }
 .welcome-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-.dropping::after { content: "Отпустите файл"; position: fixed; inset: 10px; z-index: 90; display: grid; place-items: center; border: 2px dashed var(--ink); border-radius: 16px; background: rgb(255 255 255 / .94); font-size: 26px; font-weight: 700; pointer-events: none; }
+.dropping::after {
+  content: "Отпустите файл"; position: fixed; inset: 10px; z-index: 90; display: grid; place-items: center;
+  border: 2px dashed var(--ink); border-radius: 16px; background: rgb(255 255 255 / .94); font-size: 26px;
+  font-weight: 700; pointer-events: none;
+}
 
 /* Ноутбук с низким экраном */
 @media (max-width: 1320px), (max-height: 780px) {
@@ -212,7 +263,11 @@ body.bare #rail { display: none; }
   #rail { grid-row: 2; padding: 0 4px env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--line); }
   #rail :is(.brand, .rail-foot, nav > .rare) { display: none; }
   #rail nav { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 0; }
-  #rail nav > :is(a, button), #rail nav > .apart, #rail nav > .menu > button { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 100%; min-height: 54px; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--mute); font-size: 11.5px; font-weight: 500; }
+  #rail nav > :is(a, button), #rail nav > .apart, #rail nav > .menu > button {
+    position: relative; display: flex; flex-direction: column; justify-content: center; gap: 3px; width: 100%;
+    min-height: 54px; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--mute);
+    font-size: 11.5px; font-weight: 500;
+  }
   #rail nav > [aria-current] { background: none; color: var(--ink); font-weight: 600; }
   #rail nav svg.i, .menu > button svg:last-child:not(:first-child) { width: 21px; height: 21px; }
   #rail nav small { display: none; }
@@ -244,10 +299,17 @@ body.bare #rail { display: none; }
 .exact .score { font-size: 20px; }
 .exact span:last-child { margin-left: auto; color: var(--focus); font-weight: 500; }
 .scroller { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 10px; scrollbar-width: thin; }
-.list button { display: grid; grid-template: auto auto / 44px minmax(0, 1fr) auto; align-items: center; gap: 0 6px; position: relative; width: 100%; min-height: 58px; padding: 8px 10px 8px 12px; border: 0; border-radius: 8px; background: none; font-weight: 400; text-align: left; }
+.list button {
+  display: grid; grid-template: auto auto / 44px minmax(0, 1fr) auto; align-items: center; gap: 0 6px;
+  position: relative; width: 100%; min-height: 58px; padding: 8px 10px 8px 12px; border: 0;
+  border-radius: 8px; background: none; font-weight: 400; text-align: left;
+}
 @media (hover: hover) { .list button:hover { background: var(--hover); } }
 .list button[aria-current] { background: var(--pick); }
-.list button[aria-current]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: currentColor; }
+.list button[aria-current]::before {
+  content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px;
+  background: currentColor;
+}
 .list button > * { color: var(--ink); }
 .list .score { grid-row: 1 / 3; font-size: 23px; line-height: 1; }
 .list .high .score { color: var(--high); }
@@ -326,12 +388,24 @@ body.bare #rail { display: none; }
 .ask > * + * { margin-top: 10px; }
 .ask label { display: block; font-weight: 600; }
 .ask label + textarea { margin-top: 6px; }
-.ask textarea { display: block; width: 100%; max-width: 84ch; min-height: 92px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: inherit; font: inherit; resize: vertical; }
-.ask pre { max-width: 84ch; max-height: 220px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: var(--rail); font: inherit; font-size: 13px; white-space: pre-wrap; }
+.ask textarea {
+  display: block; width: 100%; max-width: 84ch; min-height: 92px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px; background: #fff; color: inherit; font: inherit;
+  resize: vertical;
+}
+.ask pre {
+  max-width: 84ch; max-height: 220px; overflow: auto; padding: 10px 12px; border-radius: 10px;
+  background: var(--rail); font: inherit; font-size: 13px; white-space: pre-wrap;
+}
 .ask .answer { white-space: pre-line; }
 .ask mark { padding: 0 3px; border-radius: 4px; background: var(--high-soft); color: var(--high); font-weight: 600; }
 
-.marked-bar { position: absolute; left: 12px; bottom: 12px; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 280px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 13.5px; box-shadow: 0 8px 24px rgb(21 24 30 / .24); animation: pop 160ms; }
+.marked-bar {
+  position: absolute; left: 12px; bottom: 12px; z-index: 10; display: flex; align-items: center;
+  justify-content: space-between; gap: 10px; width: 280px; padding: 8px 8px 8px 14px; border-radius: 12px;
+  background: var(--ink); color: #fff; font-size: 13.5px; box-shadow: 0 8px 24px rgb(21 24 30 / .24);
+  animation: pop 160ms;
+}
 .marked-bar button.main { flex: none; border-color: #fff; background: #fff; color: var(--ink); min-height: 34px; padding-inline: 12px; }
 @media (hover: hover) { .marked-bar button.main:hover { background: var(--pick); } }
 .work:has(.marked-bar) .scroller { padding-bottom: 70px; }
@@ -423,7 +497,10 @@ marker path { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linej
 .arrow-hot, .arrow-alarm { stroke: var(--high); }
 .arrow-guess { stroke: var(--focus); }
 
-.link-label { font-size: 13px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; font-variant-numeric: tabular-nums; pointer-events: none; }
+.link-label {
+  font-size: 13px; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
 .link-label.beside { cursor: pointer; pointer-events: auto; }
 .link-label .sum { font-size: 14px; font-weight: 700; }
 .link-label .when { fill: var(--mute); }
@@ -507,7 +584,10 @@ marker path { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linej
 .table-wrap :is(th, td) { padding: 0 18px 0 0; text-align: left; white-space: nowrap; }
 .table-wrap :is(th, td):last-child { padding-right: 6px; }
 .table-wrap thead { border-bottom: 1px solid var(--line); }
-.table-wrap th button { min-height: 34px; margin-left: -6px; padding: 2px 6px; border: 0; background: none; color: var(--mute); font-size: 13px; font-weight: 500; }
+.table-wrap th button {
+  min-height: 34px; margin-left: -6px; padding: 2px 6px; border: 0; background: none; color: var(--mute);
+  font-size: 13px; font-weight: 500;
+}
 @media (hover: hover) { .table-wrap th button:hover { color: var(--ink); } }
 .table-wrap th[aria-sort] button { color: var(--ink); font-weight: 600; }
 .table-wrap th[aria-sort] button::after { content: "↑"; margin-left: -3px; }
@@ -562,7 +642,10 @@ marker path { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linej
 .halves h3 { margin-bottom: 6px; }
 
 /* Как считает */
-.signs li { display: grid; grid-template-columns: 44px 150px minmax(0, 1fr) auto; align-items: baseline; gap: 0 14px; padding-block: 11px; border-top: 1px solid var(--line); }
+.signs li {
+  display: grid; grid-template-columns: 44px 150px minmax(0, 1fr) auto; align-items: baseline; gap: 0 14px;
+  padding-block: 11px; border-top: 1px solid var(--line);
+}
 .signs b { font-size: 21px; letter-spacing: -.02em; }
 .signs small { display: block; color: var(--mute); font-size: 12px; font-weight: 400; }
 .signs .hint { white-space: nowrap; }
@@ -595,7 +678,11 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .duty-feed h2, .rights h2 { font-size: 17px; }
 .feed { display: grid; max-height: 236px; margin-top: 6px; overflow-y: auto; scrollbar-width: thin; }
 .feed li + li { border-top: 1px solid var(--line); }
-.feed button { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 26px; gap: 8px; width: 100%; min-height: 36px; padding: 4px 6px; border: 0; border-radius: 6px; font-weight: 400; font-variant-numeric: tabular-nums; text-align: left; }
+.feed button {
+  display: grid; grid-template-columns: 42px minmax(0, 1fr) auto 26px; gap: 8px; width: 100%;
+  min-height: 36px; padding: 4px 6px; border: 0; border-radius: 6px; font-weight: 400;
+  font-variant-numeric: tabular-nums; text-align: left;
+}
 .feed time { color: var(--mute); }
 .feed button > span:not(.score) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .feed b { font-weight: 600; }
@@ -604,7 +691,10 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .feed .score { text-align: right; }
 .feed .barked button { background: var(--high-soft); }
 .rights { display: grid; gap: 26px; }
-.settings li { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 62px; padding-block: 10px; border-bottom: 1px solid var(--line); }
+.settings li {
+  display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 62px;
+  padding-block: 10px; border-bottom: 1px solid var(--line);
+}
 .settings b { font-size: 15px; font-weight: 600; }
 .settings small { display: block; color: var(--mute); font-size: 13px; }
 .settings .trouble { margin-bottom: 8px; }
@@ -612,8 +702,14 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .limit { display: flex; align-items: center; gap: 12px; }
 .limit input { width: 170px; height: 32px; accent-color: var(--ink); }
 .limit output { width: 28px; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.switch { appearance: none; flex: none; position: relative; width: 42px; height: 25px; margin: 0; border-radius: 13px; background: #b9c0ca; cursor: pointer; transition: background-color var(--quick); }
-.switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(21 24 30 / .3); transition: transform var(--quick); }
+.switch {
+  appearance: none; flex: none; position: relative; width: 42px; height: 25px; margin: 0; border-radius: 13px;
+  background: #b9c0ca; cursor: pointer; transition: background-color var(--quick);
+}
+.switch::before {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgb(21 24 30 / .3); transition: transform var(--quick);
+}
 .switch:checked { background: var(--ink); }
 .switch:checked::before { transform: translateX(17px); }
 .empty-duty { display: grid; justify-items: start; gap: 14px; }
@@ -652,7 +748,11 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 
 /* Опасные */
 .urgent { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-.urgent button { display: grid; grid-template: auto auto auto / auto minmax(0, 1fr) auto; align-items: baseline; justify-items: start; gap: 2px 12px; width: 100%; height: 100%; padding: 14px 16px; border-color: var(--line); border-radius: 12px; font-weight: 400; text-align: left; }
+.urgent button {
+  display: grid; grid-template: auto auto auto / auto minmax(0, 1fr) auto; align-items: baseline;
+  justify-items: start; gap: 2px 12px; width: 100%; height: 100%; padding: 14px 16px;
+  border-color: var(--line); border-radius: 12px; font-weight: 400; text-align: left;
+}
 .urgent .score { grid-row: 1 / 3; align-self: center; font-size: 30px; }
 .urgent b { font-size: 19px; letter-spacing: -.02em; }
 .urgent span:not(.score) { grid-column: 2 / 4; }
@@ -668,7 +768,10 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 </style>
   <style data-file="styles/window.css">
 /* Окошко пса. Стоит и поверх программ, и на странице, поэтому размеры считает от себя (cqi), а не от экрана. */
-.dogbox { --sky: #e9edf2; --drift-front: #f0f3f6; --print: #8d9aa8; position: relative; width: 100%; height: 100%; overflow: hidden; container-type: size; background: var(--sky); color: var(--ink); outline: none; }
+.dogbox {
+  --sky: #e9edf2; --drift-front: #f0f3f6; --print: #8d9aa8; position: relative; width: 100%; height: 100%;
+  overflow: hidden; container-type: size; background: var(--sky); color: var(--ink); outline: none;
+}
 .dogbox .steppe { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dogbox .inside {
   --pad: clamp(8px, 3.3cqi, 16px); --tall: clamp(28px, min(9.4cqi, 12cqb), 40px);
@@ -739,7 +842,10 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .dogbox .dot.high { fill: var(--high); }
 .dogbox .dot.medium { fill: var(--medium); }
 .dogbox .dot.low { fill: #fff; stroke: var(--low); }
-.dogbox .steppe :is(.id, .when, .sum) { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; font-size: 12px; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.dogbox .steppe :is(.id, .when, .sum) {
+  paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; font-size: 12px;
+  fill: var(--ink); font-variant-numeric: tabular-nums;
+}
 .dogbox .steppe .when { fill: var(--mute); }
 .dogbox .steppe .sum { font-weight: 700; }
 .dogbox .steppe .here .id { font-weight: 700; }
@@ -761,19 +867,31 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 @keyframes words { from, 45% { opacity: 0; } }
 .dogbox[data-mood=alarm] .say .score { color: #ff8d6b; }
 .dogbox[data-mood=alarm] .say button.link { color: #fff; text-decoration-color: currentColor; }
-.dogbox .close { position: relative; float: right; width: 1.9em; min-height: 0; height: 1.7em; margin: -.15em -.3em 0 .4em; padding: 0; border: 0; background: none; font-size: 1.15em; line-height: 1; }
+.dogbox .close {
+  position: relative; float: right; width: 1.9em; min-height: 0; height: 1.7em; margin: -.15em -.3em 0 .4em;
+  padding: 0; border: 0; background: none; font-size: 1.15em; line-height: 1;
+}
 .dogbox .close::after { content: ''; position: absolute; inset: -6px; } /* попасть пальцем проще, чем в сам крестик */
 .dogbox .close:hover { background: rgb(21 24 30 / .08); }
 
 /* Облачко: то, что пёс сейчас говорит или слышит. Хвостик показывает на его пасть, место считает steppe.js */
-.dogbox[data-bubble] .say { align-self: start; max-height: 58cqb; margin: var(--pad) var(--pad) 13px; padding: .55em .85em .65em; border-radius: 14px; background: #fff; box-shadow: 0 1px 4px rgb(21 24 30 / .2); }
-.dogbox[data-bubble] .say::after { content: ""; position: absolute; top: calc(100% - 1px); left: clamp(16px, calc(var(--mouth) - var(--pad)), calc(100% - 34px)); border: solid transparent; border-width: 13px 12px 0 2px; border-top-color: #fff; }
+.dogbox[data-bubble] .say {
+  align-self: start; max-height: 58cqb; margin: var(--pad) var(--pad) 13px; padding: .55em .85em .65em;
+  border-radius: 14px; background: #fff; box-shadow: 0 1px 4px rgb(21 24 30 / .2);
+}
+.dogbox[data-bubble] .say::after {
+  content: ""; position: absolute; top: calc(100% - 1px);
+  left: clamp(16px, calc(var(--mouth) - var(--pad)), calc(100% - 34px)); border: solid transparent;
+  border-width: 13px 12px 0 2px; border-top-color: #fff;
+}
 .dogbox[data-bubble] .say.alone::after { display: none; }
 .dogbox[data-view=permit] .say { align-self: start; max-height: 62cqb; overflow-y: auto; pointer-events: auto; }
 
 /* Кнопки и поле. Поле всегда внизу, на одном и том же месте. */
 .dogbox .do { display: flex; gap: 8px; padding: 0 var(--pad); }
-.dogbox :is(.do, .ask) button:not(.link), .dogbox .ask input { min-height: var(--tall); height: var(--tall); padding: 0 .78em; font-size: .94em; line-height: 1; }
+.dogbox :is(.do, .ask) button:not(.link), .dogbox .ask input {
+  min-height: var(--tall); height: var(--tall); padding: 0 .78em; font-size: .94em; line-height: 1;
+}
 .dogbox .do button { flex: 0 1 auto; gap: .3em; white-space: nowrap; }
 .dogbox .do button.marked { background: #fff; }
 .dogbox .ask { display: flex; align-items: center; gap: 7px; padding: calc(var(--pad) * .6) var(--pad) calc(var(--pad) * .8); }
@@ -784,7 +902,10 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .dogbox[data-view=listening] .ask button[aria-pressed=true] { border-color: var(--focus); background: var(--focus); color: #fff; }
 
 /* «Показ»: полоска, из которой видно, что это не настоящее время */
-.dogbox .strip { position: relative; display: flex; align-items: center; gap: 10px; padding: 4px var(--pad) 5px; background: #2c313a; color: #fff; font-size: .87em; }
+.dogbox .strip {
+  position: relative; display: flex; align-items: center; gap: 10px; padding: 4px var(--pad) 5px;
+  background: #2c313a; color: #fff; font-size: .87em;
+}
 .dogbox .strip { white-space: nowrap; }
 .dogbox .strip b { margin-left: auto; font-size: 1.25em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .dogbox .strip button.link { color: #fff; text-decoration-color: currentColor; }
@@ -796,14 +917,20 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--hover); font: .93
 .dogbox .seen ul { flex: 0 1 auto; min-height: 0; overflow: auto; border: 1.5px solid var(--mute); border-radius: 6px; background: #fff; }
 .dogbox .seen li + li { border-top: 1px solid var(--line); }
 .dogbox .seen p { flex: none; font-size: .9em; }
-.dogbox .seen button { display: flex; align-items: center; gap: 7px; width: 100%; min-height: clamp(27px, 11.5cqb, 44px); padding: 2px 8px; border: 0; border-radius: 0; font-size: 1em; font-weight: 600; text-align: left; }
+.dogbox .seen button {
+  display: flex; align-items: center; gap: 7px; width: 100%; min-height: clamp(27px, 11.5cqb, 44px);
+  padding: 2px 8px; border: 0; border-radius: 0; font-size: 1em; font-weight: 600; text-align: left;
+}
 .dogbox .bar { flex: none; height: 7px; border-radius: 2px; background: #dfe3e8; }
 .dogbox .seen .score { min-width: 1.6em; text-align: right; }
 
 /* Снег прячет суммы и номера от тех, кто стоит за спиной */
 .dogbox .secret { white-space: nowrap; }
 .dogbox .heap { display: none; fill: #dfe5ec; }
-.dogbox[data-hide] .inside .secret { border-radius: 9px 14px 7px 11px / 11px 8px 6px 7px; background: linear-gradient(#fff 72%, #d5dce4 72%); color: transparent; cursor: help; user-select: none; }
+.dogbox[data-hide] .inside .secret {
+  border-radius: 9px 14px 7px 11px / 11px 8px 6px 7px; background: linear-gradient(#fff 72%, #d5dce4 72%);
+  color: transparent; cursor: help; user-select: none;
+}
 .dogbox[data-hide] .inside .secret:is(:hover, :focus) { background: none; color: inherit; }
 .dogbox[data-hide] .steppe .secret { cursor: help; }
 .dogbox[data-hide] .steppe .heap { display: block; }
@@ -995,7 +1122,12 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 </style>
   <style data-file="styles/tour.css">
 /* Вступление: ролик на весь экран */
-.film { position: fixed; inset: 0; z-index: 100; display: grid; grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr); padding: 14px clamp(16px, 3vw, 40px) max(18px, env(safe-area-inset-bottom)); background: var(--bg); outline: none; animation: appear .3s; }
+.film {
+  position: fixed; inset: 0; z-index: 100; display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  padding: 14px clamp(16px, 3vw, 40px) max(18px, env(safe-area-inset-bottom)); background: var(--bg);
+  outline: none; animation: appear .3s;
+}
 @keyframes appear { from { opacity: 0; } }
 .film-bars { display: flex; gap: 6px; }
 .film-bars span { flex: 1; height: 3px; overflow: hidden; border-radius: 2px; background: var(--line); }
@@ -1018,8 +1150,14 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .tour.whole .hole { outline: 0; }
 .tour .ring { position: absolute; border-radius: 12px; outline: 3px solid var(--focus); animation: call 1.5s infinite; }
 @keyframes call { 0% { box-shadow: 0 0 0 0 rgb(47 91 211 / .5); } 70%, 100% { box-shadow: 0 0 0 16px rgb(47 91 211 / 0); } }
-.tour.moving :is(.hole, .ring, .coach) { transition: left .3s cubic-bezier(.2, .8, .2, 1), top .3s cubic-bezier(.2, .8, .2, 1), width .3s cubic-bezier(.2, .8, .2, 1), height .3s cubic-bezier(.2, .8, .2, 1); }
-.coach { position: absolute; width: min(384px, calc(100vw - 24px)); padding: 16px 18px 16px 20px; border-radius: 16px; background: var(--bg); box-shadow: 0 20px 50px rgb(15 18 24 / .35); outline: none; pointer-events: auto; animation: appear .25s; }
+.tour.moving :is(.hole, .ring, .coach) {
+  transition: left .3s cubic-bezier(.2, .8, .2, 1), top .3s cubic-bezier(.2, .8, .2, 1), width .3s cubic-bezier(.2, .8, .2, 1), height .3s cubic-bezier(.2, .8, .2, 1);
+}
+.coach {
+  position: absolute; width: min(384px, calc(100vw - 24px)); padding: 16px 18px 16px 20px;
+  border-radius: 16px; background: var(--bg); box-shadow: 0 20px 50px rgb(15 18 24 / .35); outline: none;
+  pointer-events: auto; animation: appear .25s;
+}
 .coach.away { visibility: hidden; }
 .coach .dog-art { position: absolute; right: 22px; bottom: calc(100% - 4px); height: 72px; }
 .coach .dog-art.stand { height: 68px; }
@@ -1039,7 +1177,10 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 .also span { color: var(--mute); }
 .risk-line { position: relative; display: flex; gap: 3px; margin-top: 16px; font-size: 13px; }
 .risk-line i { display: block; height: 7px; margin-bottom: 5px; border-radius: 3px; background: currentColor; }
-.risk-line b { position: absolute; top: -5px; width: 5px; height: 17px; margin-left: -2px; border-radius: 3px; background: var(--ink); outline: 2px solid #fff; }
+.risk-line b {
+  position: absolute; top: -5px; width: 5px; height: 17px; margin-left: -2px; border-radius: 3px;
+  background: var(--ink); outline: 2px solid #fff;
+}
 
 @media (max-width: 759px) {
   .film-words { min-height: 150px; }
@@ -1054,10 +1195,17 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bord
 /* Отчёт. На экране это лист бумаги с двумя кнопками, при печати остаётся только лист. */
 .reporting > :is(#rail, #main, #chat) { display: none; }
 .report { grid-area: 1 / 1 / -1 / -1; overflow: auto; padding: 0 16px 56px; background: var(--hover); outline: none; }
-.report-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; max-width: 210mm; margin: 0 auto; padding: 14px 0; background: var(--hover); }
+.report-bar {
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  max-width: 210mm; margin: 0 auto; padding: 14px 0; background: var(--hover);
+}
 .report-bar p { color: var(--mute); font-size: 14px; }
 
-.sheet { max-width: 210mm; margin: 0 auto; padding: 14mm; background: #fff; box-shadow: 0 1px 4px rgb(21 24 30 / .18); font-size: 10pt; line-height: 1.35; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.sheet {
+  max-width: 210mm; margin: 0 auto; padding: 14mm; background: #fff;
+  box-shadow: 0 1px 4px rgb(21 24 30 / .18); font-size: 10pt; line-height: 1.35; print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
 .sheet h1 { font-size: 25pt; }
 .sheet h2 { font-size: 14pt; }
 .sheet h3 { font-size: 11pt; }
@@ -3249,7 +3397,8 @@ function gift(account, book, alibi) {
     if (gone > came(start, end) * CALM.gift.spent) return;
     if (isPassed(start, end)) return;
     const text = `Похоже на общий сбор: ${people(friends)} прислали `
-      + `${amounts > 1 ? 'похожие' : 'одинаковые'} суммы, и ${gone ? 'большая часть этих денег' : 'эти деньги'} другим людям за сутки не ${gone ? 'ушла' : 'ушли'}`;
+      + `${amounts > 1 ? 'похожие' : 'одинаковые'} суммы, и ${gone ? 'большая часть этих денег' : 'эти деньги'} `
+        + `другим людям за сутки не ${gone ? 'ушла' : 'ушли'}`;
     for (told = Math.max(told, start); told < end; told++) alibi.set(income[told].id, { kind: 'gift', text });
   });
 }
@@ -3376,7 +3525,8 @@ const standard = {
       for (const row of ring) {
         report.note(
           row, 'ring', weight,
-          `Деньги прошли круг через ${plural(ring.length, 'счёт', 'счёта', 'счетов')} и за ${time} вернулись к началу: ${share(ring.at(-1).amount, first.amount)}`,
+          `Деньги прошли круг через ${plural(ring.length, 'счёт', 'счёта', 'счетов')} и за ${time} вернулись к началу: `
+            + share(ring.at(-1).amount, first.amount),
         );
       }
     }
@@ -3384,7 +3534,8 @@ const standard = {
       const bets = rows.filter(row => row.to === till), back = rows.filter(row => row.from === payer);
       const winners = [...new Set(back.map(row => row.to))];
       report.open('ring', rows, { till, payer, winners });
-      const text = `${people(distinct(bets, 'from'))} сложили ${money(total(bets))} на один счёт, а ${people(winners.length)} из них получили деньги обратно с другого`;
+      const text = `${people(distinct(bets, 'from'))} сложили ${money(total(bets))} на один счёт, `
+        + `а ${people(winners.length)} из них получили деньги обратно с другого`;
       for (const row of rows) report.note(row, 'ring', weight, text);
     }
     for (const account of book.accounts.values()) {
@@ -3936,7 +4087,8 @@ const standard = {
       ])];
       const back = paid.map(({ payout }) => payout), again = takenAgain(back, book, free);
       report.open('pyramid', [...rows, ...again.flat()], { hub: account.id, next: again.map(([{ to }]) => to) });
-      const text = `Счёт вернул с прибылью ${money(total(back))}, их получили ${people(distinct(back, 'to'))}, а каждую выплату покрыли новые деньги других людей`;
+      const text = `Счёт вернул с прибылью ${money(total(back))}, их получили ${people(distinct(back, 'to'))}, `
+        + 'а каждую выплату покрыли новые деньги других людей';
       for (const row of [...rows, ...again.flat()]) alibi.delete(row.id);
       for (const row of rows) report.note(row, 'pyramid', NOSE.pyramid.weight, text);
       for (const more of again) for (const row of more)
@@ -5040,7 +5192,8 @@ function nightSeries(rows, report, minTotal) {
     }
     const batch = rows.slice(start, end), large = total(batch) >= minTotal;
     if (large) report.open('night', batch);
-    const text = `${isNight(batch.at(-1).time) ? 'Ночью' : 'Ночью и под утро'} за ${took(batch[0].time, batch.at(-1).time)} со счёта ушло ${transfers(batch.length)} разным людям`;
+    const when = isNight(batch.at(-1).time) ? 'Ночью' : 'Ночью и под утро';
+    const text = `${when} за ${took(batch[0].time, batch.at(-1).time)} со счёта ушло ${transfers(batch.length)} разным людям`;
     for (const row of batch) report.note(row, 'night', large ? weight : NOSE.burst.weight, text);
     return end;
   });
@@ -5621,7 +5774,8 @@ function cash({ amount, time }) {
 function single({ id, got, left, spent, sent }) {
   if (!spent)
     return {
-      text: `Судя по файлу, ${money(got)} ещё на счёте ${id}: ${sent ? 'потом он отправлял только то, что пришло раньше' : 'после этого он ничего не отправлял'}.`,
+      text: `Судя по файлу, ${money(got)} ещё на счёте ${id}: `
+        + `${sent ? 'потом он отправлял только то, что пришло раньше' : 'после этого он ничего не отправлял'}.`,
       note: `ещё на счёте ${id}, судя по файлу`,
     };
   if (left)
@@ -5639,7 +5793,8 @@ function several(ends, left) {
   const spent = total(ends.map(end => ({ amount: end.spent })));
   const accounts = `${ends.length}${'\u00A0'}счетам`;
   return {
-    text: `Разошлись по ${accounts}. ${left ? `Судя по файлу, там ещё ${money(left)}` : 'Оттуда они уже могли уйти дальше'}${left && spent ? `, а ${money(spent)} уже ушло` : ''}.`,
+    text: `Разошлись по ${accounts}. ${left ? `Судя по файлу, там ещё ${money(left)}` : 'Оттуда они уже могли уйти дальше'}`
+      + `${left && spent ? `, а ${money(spent)} уже ушло` : ''}.`,
     note: left
       ? `ещё на ${ends.length}${'\u00A0'}счетах, судя по файлу`
       : `Разошлись по ${accounts} и уже могли уйти дальше`,
@@ -5667,7 +5822,8 @@ const CROWD_ROLES = {
       // сначала заплатил сам, потом получил прибыль
       const first = given.find(row => row.to === id && row.time >= own[0].time);
       note(id, 'lured', first
-        ? `Внёс ${money(own[0].amount)}, получил обратно ${money(first.amount)} и сразу внёс ещё ${money(total(own.slice(1)))}. Возможно, человека обманули`
+        ? `Внёс ${money(own[0].amount)}, получил обратно ${money(first.amount)} и сразу внёс ещё ${money(total(own.slice(1)))}. `
+          + 'Возможно, человека обманули'
         : `Получил немного, а потом отправил ${money(total(own))}. Возможно, человека обманули`);
     }
     for (const row of gone)
@@ -5694,7 +5850,8 @@ const CROWD_ROLES = {
         `Платил общим получателям, как и ещё ${plural(senders - 1, 'счёт', 'счёта', 'счетов')}, сам отправил ${money(total(own))}`);
     for (const [id, own] of groupBy(rows, row => row.to))
       note(id, 'receiver',
-        `За ${took(own[0].time, own.at(-1).time)} получил деньги от ${plural(distinct(own, 'from'), 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
+        `За ${took(own[0].time, own.at(-1).time)} получил деньги от `
+          + `${plural(distinct(own, 'from'), 'счёта', 'счетов', 'счетов')}, вместе ${money(total(own))}`);
   },
   path({ rows, walkers, stops }, note) {
     const own = rows.filter(row => walkers.includes(row.from));
@@ -5728,7 +5885,8 @@ const CROWD_ROLES = {
       `Сюда стали платить ${people(distinct(paid, 'from'))}, которые раньше отправляли эти же суммы другим. Пришло ${money(total(paid))}`);
     for (const [id, own] of groupBy(paid, row => row.from))
       note(id, 'lured',
-        `Раньше платил ${money(own[0].amount)} другому получателю, а теперь ${own.length > 1 ? `${times(own.length)} отправил` : 'отправил'} столько же сюда. Возможно, ему подменили реквизиты`);
+        `Раньше платил ${money(own[0].amount)} другому получателю, а теперь `
+          + `${own.length > 1 ? `${times(own.length)} отправил` : 'отправил'} столько же сюда. Возможно, ему подменили реквизиты`);
     for (const row of rows) if (row.from === hub) note(row.to, 'end', gathered(hub, row), [row]);
   },
   exchange({ rows, desks, paid, fee }, note) {
@@ -5749,14 +5907,16 @@ const CROWD_ROLES = {
   copy({ rows, way }, note) {
     const paid = repeated(rows, way), others = distinct(paid, 'from') - 1;
     const also = plural(others, 'человек', 'человека', 'человек'), groups = groupBy(paid, row => row.from);
-    const stepsOf = own => own.map(row => `${row.to}|${row.amount}`).sort().join(), alike = new Set([...groups].map(([, own]) => stepsOf(own))).size === 1;
+    const stepsOf = own => own.map(row => `${row.to}|${row.amount}`).sort().join();
+    const alike = new Set([...groups].map(([, own]) => stepsOf(own))).size === 1;
     for (const [id, own] of groups) {
       if (way === 'cards')
         note(id, 'tested',
           `Этой картой заплатили ровно то же, что и ещё ${also}. Возможно, её данные украли`);
       else if (way === 'probe')
         note(id, 'lured',
-          `Отправил ${money(own[0].amount)}, а потом ${money(total(own.slice(1)))} на тот же счёт. Так же сделали ещё ${also}. Возможно, доступ к счёту украли`);
+          `Отправил ${money(own[0].amount)}, а потом ${money(total(own.slice(1)))} на тот же счёт. `
+            + `Так же сделали ещё ${also}. Возможно, доступ к счёту украли`);
       else note(id, 'lured', alike
         ? `Отправил ${money(total(own))} тем же получателям и на те же суммы, что и ещё ${also}. Возможно, человека обманули`
         : `Отправил ${money(total(own))}. Каждый из этих платежей есть и у других людей в этом деле. Возможно, человека обманули`);
@@ -5764,7 +5924,8 @@ const CROWD_ROLES = {
     for (const [id, own] of groupBy(rows.filter(row => !paid.includes(row)), row => row.to)) {
       if (own[0].from === rows[0].to) for (const row of own) note(id, 'end', gathered(row.from, row), [row]);
       else note(id, 'end',
-        `Сюда в те же часы отправили ${money(total(own))} ${plural(distinct(own, 'from'), 'человек', 'человека', 'человек')}, у которых перед этим проверили доступ к счёту`,
+        `Сюда в те же часы отправили ${money(total(own))} ${plural(distinct(own, 'from'), 'человек', 'человека', 'человек')}, `
+          + 'у которых перед этим проверили доступ к счёту',
         own);
     }
     for (const [id, own] of groupBy(paid, row => row.to)) {
@@ -5790,7 +5951,8 @@ const CROWD_ROLES = {
   collector({ rows, hub }, note) {
     const income = rows.filter(row => row.to === hub), out = rows.filter(row => row.from === hub);
     note(hub, 'collector',
-      `Собрал ${money(total(income))}: прислали ${people(distinct(income, 'from'))}, ${out.length ? `и ${share(total(out), total(income))} ушло дальше` : 'и всё друг за другом'}`);
+      `Собрал ${money(total(income))}: прислали ${people(distinct(income, 'from'))}, `
+        + `${out.length ? `и ${share(total(out), total(income))} ушло дальше` : 'и всё друг за другом'}`);
     for (const row of income)
       note(row.from, 'payer', `Отправил ${money(row.amount)} на счёт-сборщик. Возможно, человека обманули`, [row]);
     for (const row of out) note(row.to, 'end', gathered(hub, row), [row]);
@@ -5875,7 +6037,8 @@ const BY_KIND = {
   amount({ rows, pieces, rush, series }, note) {
     if (rush || series) {
       note(rows[0].from, 'spike',
-        `Отправил ${transfers(rows.length)} подряд на ${money(total(rows))}, ${rush ? 'и каждый' : 'и это'} намного больше обычного. Возможно, счёт взломали`);
+        `Отправил ${transfers(rows.length)} подряд на ${money(total(rows))}, `
+          + `${rush ? 'и каждый' : 'и это'} намного больше обычного. Возможно, счёт взломали`);
       for (const [id, own] of groupBy(rows, row => row.to))
         note(id, 'receiver', `Получил ${money(total(own))}, когда со счёта подряд уходили крупные суммы`);
       return;
@@ -6063,7 +6226,8 @@ const CROWD = {
     const caught = people(distinct(back, 'from'));
     return {
       title: `Наживка: ${caught}`,
-      story: `Счёт ${hub} раздал ${money(total(given))}, а ${caught} ${till === hub ? 'вернули ему' : `отправили на счёт ${till}`} ${money(total(back))}. Так заманивают в «инвестиции»: сначала показывают лёгкую прибыль.`,
+      story: `Счёт ${hub} раздал ${money(total(given))}, а ${caught} ${till === hub ? 'вернули ему' : `отправили на счёт ${till}`} `
+        + `${money(total(back))}. Так заманивают в «инвестиции»: сначала показывают лёгкую прибыль.`,
       ask: `Спросите тех, кто платил на ${till}, что им обещали`,
       amount: total(back),
     };
@@ -6078,7 +6242,8 @@ const CROWD = {
       title: `Стая: ${senders}`,
       story: `${senders} за ${span(rows)} ${same
         ? `заплатили одним и тем же ${toPeople(receivers)}`
-        : `платили общим получателям: их ${receivers}, и каждому прислали деньги хотя бы ${plural(Math.min(...payers), 'счёт', 'счёта', 'счетов')} из этих`}, всего ${money(total(rows))}. `
+        : `платили общим получателям: их ${receivers}, и каждому прислали деньги хотя бы `
+          + `${plural(Math.min(...payers), 'счёт', 'счёта', 'счетов')} из этих`}, всего ${money(total(rows))}. `
         + 'Похоже, всеми счетами управляет один человек.',
       ask: `Узнайте у владельца ${rows[0].from}, кто ещё пользуется его счётом`,
       amount: total(rows),
@@ -6091,13 +6256,18 @@ const CROWD = {
     const also = lost.filter(row => !paid.includes(row));
     const story = {
       cards: () =>
-        `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. Так проверяют, работают ли украденные карты.`,
+        `С ${plural(senders, 'карты', 'карт', 'карт')} за ${span(rows)} заплатили в одном месте одно и то же: ${steps(rows)}. `
+          + 'Так проверяют, работают ли украденные карты.',
       prepay: () =>
-        `${who} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. ${wentAll(rows) ? '' : 'Кто-то прошёл не все шаги. '}Так тянут «предоплату»: каждый раз просят всё больше.`,
+        `${who} отправили одни и те же суммы одним и тем же счетам: ${steps(rows)}. `
+          + `${wentAll(rows) ? '' : 'Кто-то прошёл не все шаги. '}Так тянут «предоплату»: каждый раз просят всё больше.`,
       bills: () =>
         `${who} отправили тем же получателям ровно те же суммы: ${bills(rows)}. Похоже, платежи за них составил кто-то один.`,
       probe: () =>
-        `${who} отправили на счёт ${to} сначала мелочь, а потом крупные суммы, всего ${money(total(paid))}. ${also.length ? `Ещё ${money(total(also))} в те же часы ушли от них ${distinct(also, 'to') > 1 ? 'на другие счета' : `на счёт ${also[0].to}`}. ` : ''}Так проверяют доступ к чужому счёту, прежде чем забрать всё.`,
+        `${who} отправили на счёт ${to} сначала мелочь, а потом крупные суммы, всего ${money(total(paid))}. `
+          + (also.length ? `Ещё ${money(total(also))} в те же часы ушли от них ` : '')
+          + (also.length ? `${distinct(also, 'to') > 1 ? 'на другие счета' : `на счёт ${also[0].to}`}. ` : '')
+          + 'Так проверяют доступ к чужому счёту, прежде чем забрать всё.',
     }[way]();
     const ask = {
       cards: `Спросите владельца ${from}, где сейчас его карта`,
@@ -6112,7 +6282,8 @@ const CROWD = {
     const rows = again, [{ from, to }] = rows, payers = distinct(rows, 'from'), bought = into(all, from);
     if (bought.length) return {
       title: `Двойной возврат: ${plural(bought.length, 'покупка', 'покупки', 'покупок')}`,
-      story: `Счёт ${from} вернул покупателям деньги за ${plural(bought.length, 'покупку', 'покупки', 'покупок')}, а вскоре те же суммы ещё раз ушли на один счёт ${to}: ${times(rows.length)}, всего ${money(total(rows))}. `
+      story: `Счёт ${from} вернул покупателям деньги за ${plural(bought.length, 'покупку', 'покупки', 'покупок')}, `
+        + `а вскоре те же суммы ещё раз ушли на один счёт ${to}: ${times(rows.length)}, всего ${money(total(rows))}. `
         + 'Так бывает, когда внутри фирмы кто-то проводит возврат второй раз, уже себе.',
       ask: `Сверьте с владельцем ${from}, за что он ${times(rows.length)} платил счёту ${to}`,
       amount: total(rows),
@@ -6126,7 +6297,8 @@ const CROWD = {
     };
     return {
       title: `Дубль: ${transfers(rows.length)}`,
-      story: `Со счёта ${from} платили разным людям, а потом те же суммы ещё раз ушли на один счёт ${to}: ${times(rows.length)}, всего ${money(total(rows))}. `
+      story: `Со счёта ${from} платили разным людям, а потом те же суммы ещё раз ушли на один счёт ${to}: `
+        + `${times(rows.length)}, всего ${money(total(rows))}. `
         + 'Так бывает, когда внутри фирмы кто-то проводит платёж второй раз, уже себе.',
       ask: `Сверьте с владельцем ${from}, за что он ${times(rows.length)} платил счёту ${to}`,
       amount: total(rows),
@@ -6152,7 +6324,8 @@ const CROWD = {
     const same = rows.every(row => paid.includes(row.id) || came.some(own => own.from === row.to));
     return {
       title: `Обменник: ${plural(paid.length, 'сделка', 'сделки', 'сделок')}`,
-      story: `${turns} столько же без ${percent(fee)} ${same ? 'им же' : 'кому-то ещё'}. Так было ${times(paid.length)}, на ${money(total(came))}, и комиссия каждый раз одна и та же. `
+      story: `${turns} столько же без ${percent(fee)} ${same ? 'им же' : 'кому-то ещё'}. Так было ${times(paid.length)}, `
+        + `на ${money(total(came))}, и комиссия каждый раз одна и та же. `
         + 'Похоже на подпольный обменник: деньги передают мимо банка.',
       ask: `Узнайте у владельца ${first}, как он связан со счётом ${second}`,
       amount: total(came),
@@ -6162,13 +6335,15 @@ const CROWD = {
 
 const ring = (item, rows) => ({
   title: `Кольцо: ${plural(rows.length, 'счёт', 'счёта', 'счетов')}`,
-  story: `${money(rows[0].amount)} прошли по кругу, и через ${span(rows)} на счёт ${rows[0].from} вернулось ${money(rows.at(-1).amount)}. Обычно так деньги не ходят.`,
+  story: `${money(rows[0].amount)} прошли по кругу, и через ${span(rows)} на счёт ${rows[0].from} `
+    + `вернулось ${money(rows.at(-1).amount)}. Обычно так деньги не ходят.`,
   ask: `Узнайте у владельца ${rows[0].from}, зачем деньги ходили по кругу`,
 });
 
 const thereAndBack = ({ hub, fee }, rows) => ({
   title: `Туда и обратно: ${people(rows.length / 2)}`,
-  story: `Счёт ${hub} отправил деньги, а ${people(rows.length / 2)} вернули их, и каждый оставил себе ${percent(fee)}. Похоже на плату за то, чтобы прогнать деньги через свой счёт.`,
+  story: `Счёт ${hub} отправил деньги, а ${people(rows.length / 2)} вернули их, и каждый оставил себе ${percent(fee)}. `
+    + 'Похоже на плату за то, чтобы прогнать деньги через свой счёт.',
   ask: `Узнайте у владельца ${hub}, за что люди оставляли себе ${percent(fee)}`,
   amount: total(outOf(rows, hub)),
 });
@@ -6193,7 +6368,9 @@ function pyramid({ hub, next }, rows, book) {
   return {
     title: `Пирамида: ${people(distinct(income, 'from'))}`,
     story: `На счёт ${hub} принесли ${money(total(income))}, а ${people(distinct(back, 'to'))} получили обратно с прибылью ${money(total(back))}. `
-      + `Платят им деньгами следующих. ${empty ? `${people(empty)} пока не получили ничего.` : 'Когда новых людей не станет, платить будет нечем.'}${more.length ? ` Потом они принесли ещё ${money(total(more))} на ${next.join(' и ')}.` : ''}`,
+      + 'Платят им деньгами следующих. '
+      + (empty ? `${people(empty)} пока не получили ничего.` : 'Когда новых людей не станет, платить будет нечем.')
+      + (more.length ? ` Потом они принесли ещё ${money(total(more))} на ${next.join(' и ')}.` : ''),
     ask: `Спросите тех, кто платил на ${hub}, какую прибыль им обещали`,
     amount: total(income) + total(more),
   };
@@ -6215,7 +6392,8 @@ function interest({ hub }, rows) {
 function path({ first, last, walkers, small, big }, rows) {
   return {
     title: `Тропа: ${people(walkers.length)}`,
-    story: `${people(walkers.length)} прошли по одним и тем же счетам: сначала на ${first}, всего ${money(total(small))}, потом на ${last}, всего ${money(total(big))}. `
+    story: `${people(walkers.length)} прошли по одним и тем же счетам: сначала на ${first}, всего ${money(total(small))}, `
+      + `потом на ${last}, всего ${money(total(big))}. `
       + 'Чужие друг другу люди так не совпадают. Похоже, их вёл один и тот же мошенник.',
     ask: `Спросите владельца ${walkers[0]}, кто дал ему номер счёта ${last}`,
     amount: total(rows.filter(row => walkers.includes(row.from))),
@@ -9181,7 +9359,8 @@ const HACKED = new Set(['burst', 'card']); // картой или телефон
 function explainAccount(account, name = id => id, about = null) {
   const { risk, role } = account, facts = account.notes.slice(0, MAX_FACTS).map(note => fact(account.id, note, name));
   return {
-    who: `Счёт ${name(account.id)}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
+    who: `Счёт ${name(account.id)}: ${role}. Риск ${risk.score} из 100, ${risk.level.name}.`
+      + `${account.victim ? ' Этот человек мог сам пострадать.' : ''}`,
     facts: facts.length ? facts : [quietFact(account)],
     calm: calmFacts(account),
     unknown: facts.length ? 'По переводам не видно, знал ли владелец, откуда эти деньги и куда они идут дальше.' : '',
@@ -10431,7 +10610,8 @@ function linkTitle(link, step) {
     ? `${money(rows[0].amount)}, ${day(rows[0].time)} в ${clock(rows[0].time)}`
     : `${transfers(rows.length)}, вместе ${money(total(rows))}`;
   if (link.guess) return `Похоже, деньги ушли на кошелёк ${link.to}: ${what}`;
-  return `${step ? `Шаг ${step}. ` : ''}${link.alarm && !link.hot.length ? 'Подозрительный перевод из другого дела. ' : ''}${link.from} ${link.both ? '⇄' : '→'} ${link.to}: ${what}`;
+  const other = link.alarm && !link.hot.length ? 'Подозрительный перевод из другого дела. ' : '';
+  return `${step ? `Шаг ${step}. ` : ''}${other}${link.from} ${link.both ? '⇄' : '→'} ${link.to}: ${what}`;
 }
 
 /** Следы вдоль стрелки: левая лапа, правая лапа. Их не видно, пока там не пробежал пёс. */
@@ -14288,7 +14468,8 @@ const ABOUT_FILE = {
       chips: ['Кто самый опасный?', 'С чего начать?'],
     };
     return {
-      say: `${item ? `${THIS[subject.type]} другие дела не связаны. А всего в файле` : 'Да,'} ${tied(many)} ${cases(many)}. Они сходятся в ${plural(groups.length, 'группу', 'группы', 'групп')}: там одни и те же посредники.`,
+      say: `${item ? `${THIS[subject.type]} другие дела не связаны. А всего в файле` : 'Да,'} ${tied(many)} ${cases(many)}. `
+        + `Они сходятся в ${plural(groups.length, 'группу', 'группы', 'групп')}: там одни и те же посредники.`,
       more: [first.story, `${first.ask}.`], subject: { type: 'group', id: first.number },
       items: cards('group', groups), chips: ['Кто самый опасный?', 'С чего начать?'],
     };
@@ -14364,7 +14545,8 @@ const ABOUT_MOST = {
     if (!first) return { say: `${capital(words)}: таких переводов нет.`, chips: ['Кто самый опасный?'] };
     const { role } = accounts.get(first.id), next = rest.slice(0, MOST - 1).map(({ id, sum }) => `${id} ${money(sum)}`);
     return {
-      say: `${words ? `${capital(words)}: больше` : 'Больше'} всех ${did} счёт ${first.id}, ${role}. ${capital(transfers(first.count))} на ${money(first.sum)}.`,
+      say: `${words ? `${capital(words)}: больше` : 'Больше'} всех ${did} счёт ${first.id}, ${role}. `
+        + `${capital(transfers(first.count))} на ${money(first.sum)}.`,
       more: [
         next.length > 0 && `Дальше идут ${next.join(', ')}.`,
         'Большая сумма сама по себе не опасна: смотрите на риск.',
@@ -14402,7 +14584,8 @@ const ABOUT_MOST = {
     if (!first)
       return { say: capital(`${start}опасных переводов нет ни в один час.`), chips: ['Что нашлось в файле?'] };
     return {
-      say: `${start}${start ? 'чаще' : 'Чаще'} всего опасные переводы идут с ${hour(first.key)} до ${hour((first.key + 1) % 24)}: ${number(first.rows.length)} из ${number(bad.length)}.`,
+      say: `${start}${start ? 'чаще' : 'Чаще'} всего опасные переводы идут с ${hour(first.key)} до ${hour((first.key + 1) % 24)}: `
+        + `${number(first.rows.length)} из ${number(bad.length)}.`,
       more: [`Ночью, с ${NOSE.night.from} до ${NOSE.night.to} часов, их ${number(bad.filter(isNight).length)}.`],
       items: cards('row', first.rows.sort(byRisk)), chips: ['Что было ночью?', 'Самый опасный день'],
     };
@@ -14606,7 +14789,8 @@ const ABOUT_ONE = {
   /** Где деньги. Если дело не назвали, показываем все, где их ещё можно остановить. */
   where(world) {
     const { result, crypto, asked, text } = world, subject = asked.one || !/счетах|всего|всех/.test(text.toLowerCase()) ? world.subject : null;
-    const item = subject && itemOf(result, subject), found = item && caseOf(subject, item), chips = ['Что с ним делать?', 'Сколько времени осталось?'];
+    const item = subject && itemOf(result, subject), found = item && caseOf(subject, item);
+    const chips = ['Что с ним делать?', 'Сколько времени осталось?'];
     if (found) return {
       say: found.now.text || 'По файлу не видно, где эти деньги сейчас.',
       more: [found.now.left > 0 && `${found.ask}.`], subject,
@@ -15167,7 +15351,8 @@ function rangeOf(words, from, to) {
 
 /** «С понедельника по среду»: последние такие дни в файле. */
 function weekRange(words, to) {
-  const at = words.findIndex(word => /^(с|со)$/.test(word)), [first, second] = [at + 1, at + 3].map(i => WEEK.findIndex(name => name.test(words[i] ?? '')));
+  const at = words.findIndex(word => /^(с|со)$/.test(word));
+  const [first, second] = [at + 1, at + 3].map(i => WEEK.findIndex(name => name.test(words[i] ?? '')));
   if (at < 0 || first < 0 || second < 0 || !/^(по|до)$/.test(words[at + 2])) return null;
   const last = dayStart(to), end = last - ((new Date(last).getUTCDay() - second + 7) % 7) * DAY, start = end - ((second - first + 7) % 7) * DAY;
   return { from: start, to: end + DAY - 1, title: `с ${day(start)} до ${day(end)}` };
@@ -15253,7 +15438,9 @@ function askedAbout(text, result) {
 
 /** Ничего не открыто или спросили не про файл. */
 const NOTHING = {
-  accounts: [], rows: [], cases: [], groups: [], strangers: [], one: null, period: null, night: false, city: null, channel: null, kind: null, side: null, min: 0, max: Infinity, over: false, under: false, bare: false,
+  accounts: [], rows: [], cases: [], groups: [], strangers: [], one: null,
+  period: null, night: false, city: null, channel: null, kind: null, side: null,
+  min: 0, max: Infinity, over: false, under: false, bare: false,
 };
 
 function single({ accounts, rows, cases, groups }) {
@@ -15314,7 +15501,12 @@ function tails(result) {
       return map;
     };
     const ids = new Set(result.rows.map(({ id }) => twins(id.toLowerCase()).toUpperCase()));
-    known.set(result, { ids, shapes: new Set([...ids].map(id => id.replace(/\d/g, '0'))), accounts: index([...result.accounts.keys()], id => id), rows: index(result.rows, row => row.id) });
+    known.set(result, {
+      ids,
+      shapes: new Set([...ids].map(id => id.replace(/\d/g, '0'))),
+      accounts: index([...result.accounts.keys()], id => id),
+      rows: index(result.rows, row => row.id),
+    });
   }
   return known.get(result);
 }
@@ -15347,7 +15539,8 @@ function sideOf(words, { accounts }) {
 }
 /** «от счёта 162», «на ACC0162»: последние цифры номера, который стоит сразу за словом. «На счёте» это не «на счёт». */
 function numberAfter(words, i) {
-  const at = /^(сч[её]т[ау]?|клиент[ау]?)$/.test(words[i + 1] ?? '') ? i + 2 : i + 1, word = /^(acc|асс)$/.test(words[at] ?? '') ? words[at + 1] : words[at];
+  const at = /^(сч[её]т[ау]?|клиент[ау]?)$/.test(words[i + 1] ?? '') ? i + 2 : i + 1;
+  const word = /^(acc|асс)$/.test(words[at] ?? '') ? words[at + 1] : words[at];
   return /\d$/.test(word ?? '') ? word : 'нет';
 }
 
